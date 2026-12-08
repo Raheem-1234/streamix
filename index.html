@@ -725,6 +725,14 @@
       .hero-art{position:absolute;inset:0;overflow:hidden;pointer-events:none}
       .hero-art img{width:100%;height:100%;object-fit:cover;filter:blur(46px) saturate(1.45) brightness(.66);transform:scale(1.35);opacity:.5;will-change:transform}
       @media(max-width:900px){.hero-art img{filter:blur(24px) saturate(1.35) brightness(.62);transform:scale(1.18)}}
+      /* billboard live preview: the featured channel's live feed sits
+         over its artwork, transparent until the feed is really playing,
+         then crossfades in — compositor-only opacity, so there is never
+         a black flash or an empty frame, and the artwork is what shows
+         again if the feed genuinely cannot play */
+      .hero-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 700ms ease;pointer-events:none}
+      .hero-video.on{opacity:1}
+      @media(prefers-reduced-motion:reduce){.hero-video{transition:none}}
       /* the region entry card: one compact premium card —
          small icon chip, one short paragraph, one clear primary action */
       .pop-card.entry{max-width:430px;padding:1.35rem 1.4rem 1.4rem}
@@ -3145,9 +3153,239 @@
       }
       function setRegion(cc){
         RT.region=cc;LS.set('region',cc);LS.set('region_set',true);syncRegionLabel();
+        /* a region change re-tries every billboard slide: the failed
+           marks from the previous region's rotation cycle are cleared */
+        BillboardPreview.failed.clear();
         const btn=$('#region-btn');if(btn)btn.innerHTML=regionBtnHTML();
         toast(cc?('Region set to '+RT.regionName+'. Your home now leads with it.'):'Showing all regions.');
         if(RT.view==='home')showHome();
+      }
+      /* ---------- billboard live preview ----------
+         The featured channel's LIVE FEED plays softly inside every
+         billboard — Home and every category page — muted, and in HD
+         under the flagship rule: start at the 1080p rung where the
+         stream offers one (else its best rendition), ABR floor at
+         720p, so the preview locks to HD instead of hunting. The
+         channel's artwork is the poster: it shows until the feed is
+         actually playing, the video then crossfades in over it (no
+         black flash, no empty frame), and the artwork takes over
+         again only when every source of the channel has genuinely
+         failed — same-channel sources fail over first, exactly like
+         the player. One preview at a time across the whole app; it
+         pauses when its billboard scrolls off screen or the tab is
+         hidden, and it stops outright while the full player is open
+         so the two never fight for bandwidth.
+         Lifecycle rules (learned from live verification): these
+         streams routinely take ~12s to connect, so a slide HOLDS —
+         the rotation timers consult holding() and do not advance —
+         while its preview is still connecting, and a source is only
+         declared failed after a full 20s start watch (the player's
+         loader policies, not tighter ones). The NEXT slide's stream
+         starts warming a few seconds into the current slide, so a
+         rotation lands on a feed that is already playing or close
+         to it; attach() adopts that warm feed instead of restarting
+         it. Muted autoplay is re-asserted (muted + defaultMuted as
+         properties) immediately before every play() call.
+         Failure rule: when a slide's preview GENUINELY fails — every
+         one of the channel's sources exhausted inside the connect
+         window above — the slide is marked failed for this rotation
+         cycle and the billboard advances promptly to the next slide
+         that has not failed; rotation skips failed slides from then
+         on, and attach() will not retry one. The marks live only in
+         memory: a fresh page load or a region change clears them and
+         every slide is tried again. If EVERY featured slide fails,
+         the billboard rests on the first slide's artwork instead of
+         spinning through dead slides. A preview that is still
+         connecting is never a failure — the slide keeps holding. */
+      const BillboardPreview={
+        cur:null,saved:null,warm:null,
+        /* channel ids whose preview genuinely failed this cycle, and
+           the billboard's advance-on-failure hook (set by whichever
+           billboard — Home or category — rendered most recently) */
+        failed:new Set(),onFail:null,
+        tryPlay(v){try{v.muted=true;v.defaultMuted=true;const p=v.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}},
+        hlsConfig(){return {enableWorker:true,startFragPrefetch:true,maxBufferLength:12,maxMaxBufferLength:30,backBufferLength:0,liveSyncDurationCount:3,liveMaxLatencyDurationCount:8,maxLiveSyncPlaybackRate:1.25,abrEwmaDefaultEstimate:5000000,abrBandWidthFactor:0.9,abrEwmaSlowVoD:3,abrEwmaFastVoD:8,maxStarvationDelay:4,maxLoadingDelay:4,manifestLoadPolicy:hlsLoadPolicy(10000,10000,2,700),playlistLoadPolicy:hlsLoadPolicy(8000,8000,2,500),levelLoadPolicy:hlsLoadPolicy(10000,10000,3,700),fragLoadPolicy:hlsLoadPolicy(12000,60000,3,600)}},
+        /* true while the visible slide's preview is still connecting:
+           rotation must wait for it (bounded, so a slide whose every
+           source is crawling cannot pin the billboard forever — the
+           per-source 20s watch fails over long before this cap) */
+        holding(){const c=this.cur;return !!(c&&!c.playing&&(Date.now()-c.bornAt)<75000)},
+        attach(media,ch,nextCh){
+          const eligible=!!media&&!!ch&&!this.failed.has(ch.id)&&!!RT.settings.heroPreview&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          /* adopt the warm preload when it is exactly this channel */
+          const w=(eligible&&this.warm&&this.warm.ch===ch)?this.warm:null;
+          if(this.warm&&this.warm!==w)this.clearWarm();
+          if(w)this.warm=null;
+          this.stop();
+          if(!eligible){if(w)this.destroyWarm(w);return}
+          if(Player.isOpen()){this.saved={media:media,ch:ch};if(w)this.destroyWarm(w);return}
+          let v,hls=null,warmPlaying=false;
+          if(w){v=w.video;hls=w.hls;warmPlaying=w.playing;v.style.cssText='';v.className='hero-video'}
+          else{
+            v=document.createElement('video');
+            v.className='hero-video';v.muted=true;v.defaultMuted=true;v.autoplay=true;v.playsInline=true;v.loop=true;v.preload='auto';v.tabIndex=-1;v.setAttribute('aria-hidden','true');v.setAttribute('playsinline','');
+          }
+          media.appendChild(v);
+          const cur=this.cur={media:media,ch:ch,video:v,hls:hls,srcIdx:0,mediaRetries:0,playing:false,visible:true,startTimer:null,warmTimer:null,io:null,bornAt:Date.now(),
+            sources:orderStreams(ch.streams&&ch.streams.length?ch.streams:[ch.url].concat(ch.alts||[]))};
+          RT.heroVideo=v;
+          cur.io=new IntersectionObserver(en=>{if(this.cur!==cur)return;cur.visible=en[0].isIntersecting;this.applyState(cur)},{threshold:0.05});
+          cur.io.observe(media);
+          v.addEventListener('playing',()=>{if(this.cur!==cur)return;cur.playing=true;if(cur.startTimer){clearTimeout(cur.startTimer);cur.startTimer=null}v.classList.add('on')});
+          v.addEventListener('error',()=>{if(this.cur!==cur||cur.hls)return;this.nextSource(cur)});
+          if(w){
+            if(warmPlaying){cur.playing=true;v.classList.add('on')}
+            /* adopted mid-connect, the slide gets the same 20s start
+               watch a fresh load would */
+            else cur.startTimer=setTimeout(()=>{if(this.cur===cur&&!cur.playing)this.nextSource(cur)},20000);
+            /* and either way it gets cur-level fatal-error failover —
+               the warm loader's own handlers disown it from here */
+            if(hls&&window.Hls)hls.on(window.Hls.Events.ERROR,(e,data)=>{
+              if(this.cur!==cur||!data||!data.fatal)return;
+              if(data.type===window.Hls.ErrorTypes.MEDIA_ERROR&&cur.mediaRetries<1){cur.mediaRetries++;try{hls.recoverMediaError()}catch(err){}return}
+              this.nextSource(cur);
+            });
+            this.tryPlay(v);
+          }
+          else this.loadSource(cur,0);
+          /* warm the next slide's stream while this one runs, so the
+             rotation lands on a feed that is already connecting */
+          if(nextCh&&nextCh!==ch)cur.warmTimer=setTimeout(()=>{if(this.cur===cur)this.startWarm(nextCh)},5000);
+        },
+        applyState(cur){
+          if(this.cur!==cur)return;
+          const on=cur.visible&&!document.hidden&&!Player.isOpen();
+          if(on){if(cur.hls){try{cur.hls.startLoad()}catch(e){}}this.tryPlay(cur.video)}
+          else{cur.video.pause();if(cur.hls){try{cur.hls.stopLoad()}catch(e){}}}
+        },
+        /* ---------- warm preload of the next slide ---------- */
+        startWarm(ch){
+          if(!ch||this.warm||Player.isOpen()||document.hidden)return;
+          if(this.cur&&this.cur.ch===ch)return;
+          const sources=orderStreams(ch.streams&&ch.streams.length?ch.streams:[ch.url].concat(ch.alts||[]));
+          if(!sources.length)return;
+          const v=document.createElement('video');
+          v.muted=true;v.defaultMuted=true;v.autoplay=true;v.playsInline=true;v.loop=true;v.preload='auto';v.tabIndex=-1;v.setAttribute('aria-hidden','true');v.setAttribute('playsinline','');
+          v.style.cssText='position:fixed;left:-8px;top:0;width:4px;height:4px;opacity:.01;pointer-events:none';
+          document.body.appendChild(v);
+          const w=this.warm={ch:ch,video:v,hls:null,playing:false};
+          v.addEventListener('playing',()=>{if(this.warm===w)w.playing=true});
+          const url=sources[0];
+          if(v.canPlayType('application/vnd.apple.mpegurl')){v.src=url;this.tryPlay(v);return}
+          loadHls().then(HlsLib=>{
+            if(this.warm!==w)return;
+            if(!HlsLib||!HlsLib.isSupported()){this.clearWarm();return}
+            const hls=new HlsLib(this.hlsConfig());
+            w.hls=hls;
+            hls.on(HlsLib.Events.MANIFEST_PARSED,(e,data)=>{if(this.warm!==w)return;applyAutoQuality(hls,(data&&data.levels)||[],!!RT.settings.dataSaver);this.tryPlay(v)});
+            hls.on(HlsLib.Events.ERROR,(e,data)=>{if(this.warm!==w||!data||!data.fatal)return;this.clearWarm()});
+            hls.loadSource(url);hls.attachMedia(v);
+          }).catch(()=>{if(this.warm===w)this.clearWarm()});
+        },
+        destroyWarm(w){
+          if(w.hls){try{w.hls.destroy()}catch(e){}w.hls=null}
+          try{w.video.pause();w.video.removeAttribute('src');w.video.load()}catch(e){}
+          w.video.remove();
+        },
+        clearWarm(){if(this.warm){this.destroyWarm(this.warm);this.warm=null}},
+        loadSource(cur,idx){
+          if(this.cur!==cur)return;
+          if(idx>=cur.sources.length){this.exhausted(cur);return}
+          cur.srcIdx=idx;cur.mediaRetries=0;cur.playing=false;cur.video.classList.remove('on');
+          if(cur.hls){try{cur.hls.destroy()}catch(e){}cur.hls=null}
+          if(cur.startTimer)clearTimeout(cur.startTimer);
+          const url=cur.sources[idx],v=cur.video;
+          /* a source that shows no picture within 20s fails over to the
+             channel's next source. The watch is armed only when loading
+             actually begins (below), and 20s is deliberate: these feeds
+             routinely need ~12s to connect — the full player proves it
+             on the same streams — so a shorter watch tears down feeds
+             that were about to play. */
+          const armWatch=()=>{if(cur.startTimer)clearTimeout(cur.startTimer);cur.startTimer=setTimeout(()=>{if(this.cur===cur&&!cur.playing)this.nextSource(cur)},20000)};
+          if(v.canPlayType('application/vnd.apple.mpegurl')){armWatch();v.src=url;this.tryPlay(v);return}
+          loadHls().then(HlsLib=>{
+            if(this.cur!==cur)return;
+            if(!HlsLib||!HlsLib.isSupported()){this.fail(cur);return}
+            const hls=new HlsLib(this.hlsConfig());
+            cur.hls=hls;
+            hls.on(HlsLib.Events.MANIFEST_PARSED,(e,data)=>{
+              if(this.cur!==cur)return;
+              const lv=(data&&data.levels)||[];
+              /* the preview is always on Auto, so it takes the shared
+                 auto rules as they are — applyAutoQuality sets auto-mode
+                 knobs only and is never in the main player's manual
+                 pick path, so nothing here can restrict the picker. */
+              applyAutoQuality(hls,lv,!!RT.settings.dataSaver);
+              this.tryPlay(v);
+              this.applyState(cur);
+            });
+            hls.on(HlsLib.Events.ERROR,(e,data)=>{
+              if(this.cur!==cur||!data||!data.fatal)return;
+              if(data.type===HlsLib.ErrorTypes.MEDIA_ERROR&&cur.mediaRetries<1){cur.mediaRetries++;try{hls.recoverMediaError()}catch(err){}return}
+              this.nextSource(cur);
+            });
+            hls.loadSource(url);hls.attachMedia(v);armWatch();
+          }).catch(()=>{if(this.cur===cur)this.fail(cur)});
+        },
+        nextSource(cur){if(this.cur!==cur)return;this.loadSource(cur,cur.srcIdx+1)},
+        /* every source of the channel exhausted inside the connect
+           window: a genuine preview failure (distinct from fail(),
+           which also covers environment problems like HLS being
+           unavailable). Mark the slide failed for this cycle, tear
+           the preview down to the artwork, then hand over to the
+           billboard so it advances promptly to a slide that plays. */
+        exhausted(cur){
+          if(this.cur!==cur)return;
+          this.failed.add(cur.ch.id);
+          const cb=this.onFail,ch=cur.ch;
+          this.fail(cur);
+          if(cb)cb(ch);
+        },
+        fail(cur){
+          if(this.cur!==cur)return;
+          const v=cur.video,wasPlaying=cur.playing;
+          this.teardown(cur);
+          /* crossfade back to the artwork underneath, never a snap */
+          if(wasPlaying){v.classList.remove('on');setTimeout(()=>v.remove(),420)}
+          else v.remove();
+        },
+        teardown(cur){
+          if(cur.startTimer){clearTimeout(cur.startTimer);cur.startTimer=null}
+          if(cur.warmTimer){clearTimeout(cur.warmTimer);cur.warmTimer=null}
+          if(cur.io){cur.io.disconnect();cur.io=null}
+          if(cur.hls){try{cur.hls.destroy()}catch(e){}cur.hls=null}
+          try{cur.video.pause();cur.video.removeAttribute('src');cur.video.load()}catch(e){}
+          if(RT.heroVideo===cur.video)RT.heroVideo=null;
+          if(this.cur===cur)this.cur=null;
+        },
+        stop(){if(this.cur){const v=this.cur.video;this.teardown(this.cur);v.remove()}this.clearWarm()},
+        suspend(){if(this.cur)this.saved={media:this.cur.media,ch:this.cur.ch};this.stop()},
+        resume(){const s=this.saved;this.saved=null;if(s&&s.media&&s.media.isConnected)this.attach(s.media,s.ch)}
+      };
+      document.addEventListener('visibilitychange',()=>{if(BillboardPreview.cur)BillboardPreview.applyState(BillboardPreview.cur);const w=BillboardPreview.warm;if(w&&w.hls){try{document.hidden?w.hls.stopLoad():w.hls.startLoad()}catch(e){}}});
+      /* ---------- billboard failure skipping ----------
+         nextViableIdx: the next slide after `from` whose preview has
+         not failed this cycle, or -1 when every other slide has. The
+         two advance hooks fire the moment a slide's preview is
+         genuinely exhausted: move promptly to the next viable slide;
+         when none is left, rest on the first slide's artwork — its
+         preview is failed too, so attach() leaves it as art and the
+         billboard never spins through dead slides. */
+      function nextViableIdx(list,from){
+        for(let s=1;s<list.length;s++){const i=(from+s)%list.length;if(!BillboardPreview.failed.has(list[i].id))return i}
+        return -1;
+      }
+      function heroPreviewFailed(){
+        if(!RT.heroList.length)return;
+        const n=nextViableIdx(RT.heroList,RT.heroIdx);
+        if(n>=0){RT.heroIdx=n;renderHero();startHeroTimer()}
+        else if(RT.heroIdx!==0){RT.heroIdx=0;renderHero();startHeroTimer()}
+      }
+      function gridHeroPreviewFailed(){
+        if(!gridHeroList.length)return;
+        const n=nextViableIdx(gridHeroList,gridHeroIdx);
+        if(n>=0){gridHeroIdx=n;renderGridHero();startGridHeroTimer()}
+        else if(gridHeroIdx!==0){gridHeroIdx=0;renderGridHero();startGridHeroTimer()}
       }
       /* ---------- hero billboard ---------- */
       function heroDesc(ch){
@@ -3155,7 +3393,8 @@
         return 'Watch '+ch.name+' live on STREAMIX — '+kind+'from '+countryName(ch.country)+', streaming free in the player with adaptive quality, captions when the stream carries them, and picture-in-picture.';
       }
       function renderHero(){
-        const slot=$('#hero-slot');if(!slot||!RT.heroList.length)return;
+        const slot=$('#hero-slot');if(!slot)return;
+        if(!RT.heroList.length){BillboardPreview.stop();return}
         RT.heroVideo=null;
         const ch=RT.heroList[RT.heroIdx];if(!ch)return;
         slot.innerHTML='<section class="hero"><div class="hero-media" id="hero-media"><div class="hero-bg" aria-hidden="true"></div>'
@@ -3190,11 +3429,14 @@
         $('#hero-play').onclick=()=>Player.open(ch);
         $('#hero-info').onclick=()=>ChannelInfo.open(ch);
         $('#hero-list').onclick=()=>{const on=MyList.toggle(ch.id);toast(on?'Added to My List.':'Removed from My List.');renderHero()};
-        /* muted live preview — native HLS only, so hls.js stays out of the homepage bundle */
-        if(RT.settings.heroPreview&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
-          const v=document.createElement('video');v.muted=true;v.autoplay=true;v.playsInline=true;v.loop=true;RT.heroVideo=v;
-          if(v.canPlayType('application/vnd.apple.mpegurl')){v.src=ch.url;const media=$('#hero-media');v.onplaying=()=>{media.innerHTML='';media.appendChild(v)};v.onerror=()=>v.remove();media.appendChild(v)}
-        }
+        /* muted live preview of the featured channel, in HD — the
+           artwork above stays as the poster until the feed is playing;
+           the next VIABLE slide's channel rides along so its stream
+           can warm (a slide that already failed this cycle is neither
+           retried nor warmed) */
+        BillboardPreview.onFail=heroPreviewFailed;
+        const heroNext=nextViableIdx(RT.heroList,RT.heroIdx);
+        BillboardPreview.attach($('#hero-media'),ch,heroNext>=0?RT.heroList[heroNext]:null);
         /* real programme line from the channel's guide, only when one exists */
         EPG.get(ch.id).then(epg=>{
           const box=$('#hero-epg');if(!box||RT.heroList[RT.heroIdx]!==ch)return;
@@ -3239,7 +3481,7 @@
       }
       function renderGridHero(){
         const slot=document.getElementById('grid-hero');if(!slot)return;
-        const ch=gridHeroList[gridHeroIdx];if(!ch){slot.innerHTML='';return}
+        const ch=gridHeroList[gridHeroIdx];if(!ch){BillboardPreview.stop();slot.innerHTML='';return}
         slot.innerHTML='<section class="hero" style="margin:0 0 .4rem;width:100%"><div class="hero-media"><div class="hero-bg" aria-hidden="true"></div>'
           +(ch.logo?'<div class="hero-art" aria-hidden="true"><img id="ghero-art-img" src="'+esc(ch.logo)+'" alt="" decoding="async" referrerpolicy="no-referrer"></div>':'')
           +'</div><div class="hero-shade"></div>'
@@ -3269,6 +3511,13 @@
         $('#ghero-play').onclick=()=>Player.open(ch);
         $('#ghero-info').onclick=()=>ChannelInfo.open(ch);
         $('#ghero-list').onclick=()=>{const on=MyList.toggle(ch.id);toast(on?'Added to My List.':'Removed from My List.');renderGridHero()};
+        /* muted live preview of the featured channel, in HD — the same
+           billboard behaviour as Home; the artwork stays as the poster
+           until the feed is playing; the next viable slide's stream
+           warms too (failed slides are skipped, never retried) */
+        BillboardPreview.onFail=gridHeroPreviewFailed;
+        const gridNext=nextViableIdx(gridHeroList,gridHeroIdx);
+        BillboardPreview.attach($('.hero-media',slot),ch,gridNext>=0?gridHeroList[gridNext]:null);
         EPG.get(ch.id).then(epg=>{
           const box=$('#ghero-epg');if(!box||gridHeroList[gridHeroIdx]!==ch)return;
           if(epg&&epg.now){const s=new Date(epg.now.start),e=new Date(epg.now.stop);const pct=Math.min(100,Math.max(0,(Date.now()-s)/(e-s)*100));box.innerHTML='<div class="hp-title">'+esc(epg.now.title)+'</div><div class="hp-time"><span>'+fmtClock(s)+' – '+fmtClock(e)+'</span><span style="color:var(--txt)"><span style="color:var(--ember)">●</span> Live</span></div><div class="hp-bar"><i style="width:'+pct+'%"></i></div>'}
@@ -3277,11 +3526,17 @@
       function startGridHeroTimer(){
         stopGridHero();
         if(gridHeroList.length<2)return;
-        gridHeroTimer=setInterval(()=>{const slot=document.getElementById('grid-hero');if(!slot||!slot.isConnected||document.hidden||Player.isOpen()){if(!slot)stopGridHero();return}if(Date.now()-RT.lastScroll<2500)return;gridHeroIdx=(gridHeroIdx+1)%gridHeroList.length;renderGridHero()},14000);
+        gridHeroTimer=setInterval(()=>{const slot=document.getElementById('grid-hero');if(!slot||!slot.isConnected||document.hidden||Player.isOpen()){if(!slot)stopGridHero();return}if(BillboardPreview.holding())return;if(Date.now()-RT.lastScroll<2500)return;const gn=nextViableIdx(gridHeroList,gridHeroIdx);if(gn<0)return;gridHeroIdx=gn;renderGridHero()},14000);
       }
       function stopGridHero(){if(gridHeroTimer){clearInterval(gridHeroTimer);gridHeroTimer=null}}
-      function startHeroTimer(){stopHero();if(RT.heroList.length>1)RT.heroTimer=setInterval(()=>{if(document.hidden||Player.isOpen())return;if(!RT.heroVisible)return;if(Date.now()-RT.lastScroll<2500)return;RT.heroIdx=(RT.heroIdx+1)%RT.heroList.length;renderHero()},14000)}
-      function stopHero(){if(RT.heroTimer){clearInterval(RT.heroTimer);RT.heroTimer=null}if(RT.heroIO){RT.heroIO.disconnect();RT.heroIO=null}stopGridHero()}
+      /* startHeroTimer only (re)arms the rotation interval. It must NOT
+         route through stopHero(): renderHero() has just attached the
+         billboard preview, and stopHero stops that preview (and drops
+         the hero visibility observer) — the slide would sit on a static
+         poster forever. Full teardown stays with stopHero(), which the
+         view changes call before they render. */
+      function startHeroTimer(){if(RT.heroTimer){clearInterval(RT.heroTimer);RT.heroTimer=null}if(RT.heroList.length>1)RT.heroTimer=setInterval(()=>{if(document.hidden||Player.isOpen())return;if(!RT.heroVisible)return;if(BillboardPreview.holding())return;if(Date.now()-RT.lastScroll<2500)return;const hn=nextViableIdx(RT.heroList,RT.heroIdx);if(hn<0)return;RT.heroIdx=hn;renderHero()},14000)}
+      function stopHero(){if(RT.heroTimer){clearInterval(RT.heroTimer);RT.heroTimer=null}if(RT.heroIO){RT.heroIO.disconnect();RT.heroIO=null}stopGridHero();BillboardPreview.stop()}
       /* ---------- home rows — curated only; the full collection lives one tap away ---------- */
       const ISO1_TO_3={en:'eng',hi:'hin',es:'spa',pt:'por',fr:'fra',de:'deu',it:'ita',ru:'rus',ar:'ara',ja:'jpn',ko:'kor',zh:'zho',bn:'ben',ta:'tam',te:'tel',mr:'mar',ur:'urd',pa:'pan',gu:'guj',kn:'kan',ml:'mal',tr:'tur',fa:'fas',nl:'nld',pl:'pol',uk:'ukr',sv:'swe',id:'ind',ms:'msa',th:'tha',vi:'vie',ro:'ron',el:'ell',cs:'ces',hu:'hun',fi:'fin',da:'dan',no:'nor',he:'heb'};
       function viewerLanguages(){
@@ -4050,12 +4305,37 @@
           errorRetry:{maxNumRetry:maxRetry,retryDelayMs:baseDelayMs,maxRetryDelayMs:6000,
             shouldRetry:function(cfg,count,isTimeout,res){const code=res&&typeof res.code==='number'?res.code:0;if(code===401||code===403||code===404)return false;if(code>=400&&code<500&&code!==408&&code!==429)return false;return count<cfg.maxNumRetry}}}};
       }
+      /* ---------- AUTO quality rules — the one shared computation ----------
+         The flagship rule, AUTO mode only: start at the 1080p rung where
+         the stream offers one (else its best rendition), ABR floor at the
+         720p rung; data saver (an explicit viewer choice) instead caps
+         the ladder at the highest rung ≤480p. This helper sets ONLY
+         auto-mode knobs (startLevel / minAutoLevel / autoLevelCapping)
+         and never touches a manual level, so it cannot restrict the
+         player's quality picker: a viewer's manual pick is set as
+         hls.js's manual level, which the loader honours exactly as
+         chosen — below the floor and above the default alike. Callers:
+         the billboard preview (always Auto) and the player, only while
+         no manual pick is in force. Returns the floor level index it
+         set, or -1 when it set none (data saver / no levels). */
+      function applyAutoQuality(hls,lv,ds){
+        if(!hls||!lv||!lv.length)return -1;
+        if(ds){let cap=0;lv.forEach((l,i)=>{if((l.height||0)<=480)cap=i});try{hls.autoLevelCapping=cap}catch(e){}return -1}
+        let start=-1;lv.forEach((l,i)=>{if((l.height||0)===1080&&(start<0||(l.bitrate||0)>(lv[start].bitrate||0)))start=i});
+        if(start<0){let best=0;lv.forEach((l,i)=>{if((l.bitrate||0)>(lv[best].bitrate||0))best=i});start=best}
+        let floor=0,floorH=-1;lv.forEach((l,i)=>{const h=l.height||0;if(h<=720&&h>=floorH){floorH=h;floor=i}});
+        try{hls.startLevel=start;hls.minAutoLevel=floor}catch(e){}
+        return floor;
+      }
       const Player={
         s:null,
         isOpen(){return !!document.getElementById('player')},
         async open(ch,queue){
           if(Player.isOpen())Player.close(true);
-          const s=Player.s={ch,queue:(queue&&queue.length?queue:[ch]),qIdx:Math.max(0,(queue||[ch]).indexOf(ch)),srcIdx:0,netRetries:0,mediaRetries:0,codecTried:false,hls:null,watchSecs:0,playing:false,buffering:true,startedAt:Date.now(),menu:null,returnScroll:window.scrollY,levels:[],dead:false,hideTimer:null,infoTimer:null,lastTick:Date.now(),started:false,loading:true,loadToken:0,startTimer:null,slowTimer:null,stallTimer:null,stallRetried:0,mini:false,lastNudge:0};
+          /* the billboard preview stops while the full player runs —
+             the two never fight for bandwidth */
+          BillboardPreview.suspend();
+          const s=Player.s={ch,queue:(queue&&queue.length?queue:[ch]),qIdx:Math.max(0,(queue||[ch]).indexOf(ch)),srcIdx:0,netRetries:0,mediaRetries:0,codecTried:false,hls:null,watchSecs:0,playing:false,buffering:true,startedAt:Date.now(),menu:null,returnScroll:window.scrollY,levels:[],dead:false,hideTimer:null,infoTimer:null,lastTick:Date.now(),started:false,loading:true,loadToken:0,startTimer:null,slowTimer:null,stallTimer:null,stallRetried:0,mini:false,lastNudge:0,manualQ:null,qFloor:0,qFloorDropped:false};
           /* order this channel's sources: responders first (verified ahead,
              failed behind, Pluto stitcher behind any non-Pluto source) */
           s.sources=orderStreams(ch.streams);
@@ -4241,30 +4521,29 @@
                catch-up), the ABR starting estimate assumes a strong network
                (300k only on data saver), and every loader runs the
                status-aware load policies defined above. */
-            const hls=new HlsLib({enableWorker:true,capLevelToPlayerSize:true,startLevel:-1,startFragPrefetch:true,maxBufferLength:ds?10:24,maxMaxBufferLength:ds?24:60,backBufferLength:ds?10:30,liveSyncDurationCount:3,liveMaxLatencyDurationCount:10,maxLiveSyncPlaybackRate:1.25,abrEwmaDefaultEstimate:ds?300000:5000000,abrBandWidthFactor:0.9,abrEwmaSlowVoD:3,abrEwmaFastVoD:8,maxStarvationDelay:4,maxLoadingDelay:4,manifestLoadPolicy:hlsLoadPolicy(10000,10000,2,700),playlistLoadPolicy:hlsLoadPolicy(8000,8000,2,500),levelLoadPolicy:hlsLoadPolicy(10000,10000,3,700),fragLoadPolicy:hlsLoadPolicy(12000,60000,3,600),steeringLoadPolicy:hlsLoadPolicy(8000,8000,1,700)});
+            const hls=new HlsLib({enableWorker:true,capLevelToPlayerSize:true,preserveManualLevelOnError:true,startLevel:-1,startFragPrefetch:true,maxBufferLength:ds?10:24,maxMaxBufferLength:ds?24:60,backBufferLength:ds?10:30,liveSyncDurationCount:3,liveMaxLatencyDurationCount:10,maxLiveSyncPlaybackRate:1.25,abrEwmaDefaultEstimate:ds?300000:5000000,abrBandWidthFactor:0.9,abrEwmaSlowVoD:3,abrEwmaFastVoD:8,maxStarvationDelay:4,maxLoadingDelay:4,manifestLoadPolicy:hlsLoadPolicy(10000,10000,2,700),playlistLoadPolicy:hlsLoadPolicy(8000,8000,2,500),levelLoadPolicy:hlsLoadPolicy(10000,10000,3,700),fragLoadPolicy:hlsLoadPolicy(12000,60000,3,600),steeringLoadPolicy:hlsLoadPolicy(8000,8000,1,700)});
             s.hls=hls;hls.loadSource(url);hls.attachMedia(v);
             hls.on(HlsLib.Events.MANIFEST_PARSED,(e,data)=>{s.levels=data.levels||[];
-              /* FLAGSHIP QUALITY — the default for every video on every
-                 surface, Kids included: start at 1080p whenever the stream
-                 offers it (otherwise its highest rendition). On a weak
-                 network ABR may step down only to the 720p floor — the
-                 exact 720p rung, or the nearest rung at or just below it.
-                 The floor gives way only when 720p genuinely cannot
-                 sustain playback (the stall ladder drops it once, and the
-                 quality button always names the rendition really playing).
-                 A manual pick in the quality menu overrides all of this. */
-              if(!RT.settings.dataSaver&&s.levels.length){
-                const lv=s.levels;let start=-1;
-                lv.forEach((l,i)=>{if((l.height||0)===1080&&(start<0||(l.bitrate||0)>(lv[start].bitrate||0)))start=i});
-                if(start<0){let best=0;lv.forEach((l,i)=>{if((l.bitrate||0)>(lv[best].bitrate||0))best=i});start=best}
-                let floor=0,floorH=-1;
-                lv.forEach((l,i)=>{const h=l.height||0;if(h<=720&&h>=floorH){floorH=h;floor=i}});
-                s.qFloor=floor;s.qFloorDropped=false;
-                try{hls.startLevel=start;hls.minAutoLevel=floor}catch(err){}
+              /* QUALITY — two separate regimes, never mixed. AUTO is the
+                 flagship rule for every video on every surface, Kids
+                 included (1080p start, 720p floor, data-saver cap),
+                 computed by applyAutoQuality and bounding ABR only. A
+                 MANUAL pick from the quality menu belongs to the viewer:
+                 its height is kept on the session (s.manualQ) and
+                 re-applied here untouched whenever a same-channel source
+                 switch rebuilds the ladder — the exact height where this
+                 source offers it (best bitrate of that height), else its
+                 nearest rung — with every auto bound cleared, so the
+                 pick never snaps back to the floor or the default while
+                 it remains playable. */
+              if(s.manualQ!=null&&s.levels.length){
+                let idx=-1,bestD=Infinity;
+                s.levels.forEach((l,i)=>{const d=Math.abs((l.height||0)-s.manualQ);if(d<bestD||(d===bestD&&idx>=0&&(l.bitrate||0)>(s.levels[idx].bitrate||0))){bestD=d;idx=i}});
+                if(idx>=0){try{hls.autoLevelCapping=-1;hls.currentLevel=idx}catch(err){}}
+              }else{
+                const fl=applyAutoQuality(hls,s.levels,!!RT.settings.dataSaver);
+                if(fl>=0){s.qFloor=fl;s.qFloorDropped=false}
               }
-              /* data saver (an explicit viewer choice) caps the ladder at
-                 the highest rung ≤480p, as before */
-              if(RT.settings.dataSaver&&s.levels.length){let cap=0;s.levels.forEach((l,i)=>{if((l.height||0)<=480)cap=i});try{hls.autoLevelCapping=cap}catch(err){}}
               Player.syncQualityLabel();v.play().catch(()=>{s.loading=false;Player.setStatus('paused')})});
             hls.on(HlsLib.Events.LEVEL_SWITCHED,(e,data)=>{Player.syncQualityLabel()});
             hls.on(HlsLib.Events.ERROR,(e,data)=>Player.onHlsError(data));
@@ -4300,12 +4579,15 @@
             const stage=(s.stallRetried|0);
             if(stage===0){s.stallRetried=1;Player.setStatus('buffering','Recovering…');try{if(s.hls)s.hls.startLoad()}catch(e){}const r=Player.seekable();const v=Player.video();if(r&&v&&r.end-v.currentTime>20)Player.toLiveEdge();Player.armStallTimer();return}
             if(stage===1){s.stallRetried=2;try{if(s.hls)s.hls.recoverMediaError()}catch(e){}Player.armStallTimer();return}
-            /* the one honest escape from the 720p floor: 720p genuinely
-               cannot sustain playback on this connection, so the floor
-               drops ONCE and the stream keeps playing lower rather than
-               dying in a buffering loop — the quality button shows the
-               real rendition throughout */
-            if(s.hls&&!s.qFloorDropped&&(s.qFloor|0)>0){s.qFloorDropped=true;s.stallRetried=0;try{s.hls.minAutoLevel=0}catch(e){}Player.setStatus('buffering','This connection can\'t hold 720p — stepping down to keep playing');try{s.hls.startLoad()}catch(e){}Player.armStallTimer();return}
+            /* the one honest escape from the 720p floor — AUTO mode
+               only: 720p genuinely cannot sustain playback on this
+               connection, so the floor drops ONCE and the stream keeps
+               playing lower rather than dying in a buffering loop — the
+               quality button shows the real rendition throughout. A
+               manual pick is never stepped down by this rung: if the
+               picked rendition truly stalls out, the ladder fails over
+               to the channel's next source, which re-applies the pick. */
+            if(s.hls&&s.hls.autoLevelEnabled&&!s.qFloorDropped&&(s.qFloor|0)>0){s.qFloorDropped=true;s.stallRetried=0;try{s.hls.minAutoLevel=0}catch(e){}Player.setStatus('buffering','This connection can\'t hold 720p — stepping down to keep playing');try{s.hls.startLoad()}catch(e){}Player.armStallTimer();return}
             Player.sourceFailed('The stream stalled and did not recover.');
           },8000);
         },
@@ -4387,6 +4669,28 @@
         seekFraction(f){const r=Player.seekable();if(!r)return;const v=Player.video();v.currentTime=r.start+(r.end-r.start)*f},
         toLiveEdge(){const s=Player.s;const v=Player.video();const r=Player.seekable();if(!v||!r)return;let t=r.end;if(s.hls&&typeof s.hls.liveSyncPosition==='number')t=s.hls.liveSyncPosition;v.currentTime=Math.max(r.start,t-0.2)},
         syncVol(){const v=Player.video();const b=$('#pl-mute');if(b)b.innerHTML=ic(v.muted||v.volume===0?'volX':'vol');const r=$('#pl-vol');if(r)r.value=v.muted?0:v.volume},
+        /* the quality pick — the one place a manual choice is applied,
+           and it answers to the viewer alone. EVERY rendition the stream
+           offers is listed in the menu and every one is selectable:
+           choosing one clears all auto bounds (the data-saver cap
+           included) and sets it as hls.js's manual level, which the
+           loader plays exactly as chosen — 144p through 2160p alike,
+           never pulled back to the 720p floor or the 1080p start while
+           it remains playable (preserveManualLevelOnError keeps it
+           through rendition errors, and s.manualQ re-applies it after a
+           same-channel source switch). Choosing Auto hands playback
+           back to the flagship auto rules — 720p floor, or the
+           data-saver cap when that is on — for this playback too. */
+        setQuality(q){
+          const s=Player.s;if(!s||!s.hls)return;const hls=s.hls;
+          if(q<0){s.manualQ=null;
+            try{hls.autoLevelCapping=-1;hls.minAutoLevel=s.qFloorDropped?0:(s.qFloor|0);
+              if(RT.settings.dataSaver&&s.levels.length){let cap=0;s.levels.forEach((l,i)=>{if((l.height||0)<=480)cap=i});hls.autoLevelCapping=cap}
+              hls.currentLevel=-1}catch(e){}
+            return}
+          const l=s.levels[q];if(!l)return;s.manualQ=l.height||0;
+          try{hls.autoLevelCapping=-1;hls.currentLevel=q}catch(e){}
+        },
         syncQualityLabel(){const s=Player.s;const btn=$('#pl-q-btn');if(!btn||!s)return;const hls=s.hls;
           if(!hls){btn.innerHTML='Auto '+ic('chevD','sm');return}
           const lvl=hls.autoLevelEnabled?-1:hls.currentLevel;const cur=hls.levels&&hls.levels[hls.nextLevel>=0?hls.nextLevel:hls.currentLevel];
@@ -4397,8 +4701,8 @@
           s.menu=kind;const v=Player.video();let h='<div class="pl-menu">';
           if(kind==='quality'){
             h+='<h5>Quality</h5>';
-            if(RT.settings.dataSaver)h+='<p style="color:var(--dim);font-size:.8rem;padding:.1rem .6rem .3rem">Data saver is on — quality is capped at 480p. Turn it off in Settings for full quality.</p>';
-            if(s.hls&&s.levels.length){h+='<button class="menu-item" data-q="-1">Auto — 1080p first, 720p floor'+(s.hls.autoLevelEnabled?'<span class="tick">'+ic('check','sm')+'</span>':'')+'</button>'
+            if(RT.settings.dataSaver)h+='<p style="color:var(--dim);font-size:.8rem;padding:.1rem .6rem .3rem">Data saver is on — it caps Auto only. Pick any quality here and it plays exactly as chosen.</p>';
+            if(s.hls&&s.levels.length){h+='<button class="menu-item" data-q="-1">'+(RT.settings.dataSaver?'Auto — data saver, up to 480p':'Auto — 1080p first, 720p floor')+(s.hls.autoLevelEnabled?'<span class="tick">'+ic('check','sm')+'</span>':'')+'</button>'
               +s.levels.map((l,i)=>'<button class="menu-item" data-q="'+i+'">'+l.height+'p · '+Math.round((l.bitrate||0)/1000)+' kbps'+(!s.hls.autoLevelEnabled&&s.hls.currentLevel===i?'<span class="tick">'+ic('check','sm')+'</span>':'')+'</button>').join('')}
             else h+='<button class="menu-item" data-q="-1">Auto — handled by the browser</button>';
           }else if(kind==='subs'){
@@ -4414,7 +4718,7 @@
             h+='<h5>Playback speed</h5>'+[0.5,0.75,1,1.25,1.5,2].map(r=>'<button class="menu-item" data-speed="'+r+'">'+r.toFixed(2).replace(/0+$/,'').replace(/\.$/,'.0')+'×'+(v.playbackRate===r?'<span class="tick">'+ic('check','sm')+'</span>':'')+'</button>').join('');
           }
           h+='</div>';slot.innerHTML=h;
-          $$('[data-q]',slot).forEach(b=>b.onclick=()=>{if(s.hls)s.hls.currentLevel=+b.getAttribute('data-q');Player.syncQualityLabel();Player.closeMenu()});
+          $$('[data-q]',slot).forEach(b=>b.onclick=()=>{Player.setQuality(+b.getAttribute('data-q'));Player.syncQualityLabel();Player.closeMenu()});
           $$('[data-sub]',slot).forEach(b=>b.onclick=()=>{const val=b.getAttribute('data-sub');
             if(val.startsWith('v')){const i=+val.slice(1);for(let j=0;j<v.textTracks.length;j++)v.textTracks[j].mode=(j===i)?'showing':'hidden'}
             else if(s.hls){s.hls.subtitleTrack=+val}
@@ -4475,6 +4779,9 @@
              scrolled to; only a full-screen session restores its scroll */
           if(!s.mini)window.scrollTo(0,s.returnScroll||0);
           if(RT.view==='home'){const rows=$('#rows');if(rows)buildRows(rows)}
+          /* the billboard's live preview resumes behind where the
+             viewer left it */
+          BillboardPreview.resume();
         }
       };
       window.addEventListener('popstate',()=>{if(Player.isOpen())Player.close(true)});
@@ -4576,7 +4883,7 @@
           +'<select id="set-region" style="background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:.6rem .8rem;font-family:var(--body);font-weight:550;min-height:2.8rem;max-width:100%"><option value="">All regions</option>'
           +countries.map(c=>'<option value="'+esc(c.code)+'"'+(RT.region===c.code?' selected':'')+'>'+esc(c.flag)+' '+esc(c.name)+' ('+c.count.toLocaleString('en-IN')+')</option>').join('')+'</select>'
           +'<h3>Playback</h3>'
-          +'<div class="switch-row"><div class="sr-txt"><b>Hero live previews</b><span>Play a muted live preview of the featured channel where your browser supports it.</span></div><button class="switch" id="sw-hero" role="switch" aria-checked="'+RT.settings.heroPreview+'" aria-label="Hero live previews"></button></div>'
+          +'<div class="switch-row"><div class="sr-txt"><b>Hero live previews</b><span>Play the featured channel live — muted, in HD — inside the billboard.</span></div><button class="switch" id="sw-hero" role="switch" aria-checked="'+RT.settings.heroPreview+'" aria-label="Hero live previews"></button></div>'
           +'<div class="switch-row"><div class="sr-txt"><b>Data saver</b><span>Keeps picture quality lower so channels use less data — made for mobile connections. Applies to the next channel you open.</span></div><button class="switch" id="sw-ds" role="switch" aria-checked="'+RT.settings.dataSaver+'" aria-label="Data saver"></button></div>'
           +'<h3>App</h3>'
           +'<button class="set-btn" id="set-install">'+ic('download')+'Install STREAMIX<span class="mi-val">'+(isStandalone()?'Installed':'Add to Home Screen')+'</span></button>'
