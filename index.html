@@ -324,6 +324,18 @@
       .card.mini img.logo{max-height:56%}
       .rank-num{font-family:var(--disp);font-weight:600;font-size:1.05rem;color:var(--txt);margin-right:.15rem}
       .card .thumb .flagbg{position:absolute;right:.5rem;bottom:.4rem;font-size:.95rem;opacity:.85}
+      .card .favbtn{position:absolute;top:.45rem;right:.5rem;z-index:4;width:30px;height:30px;border-radius:50%;background:rgba(12,11,9,.55);display:grid;place-items:center;color:#fff;cursor:pointer;opacity:0;transition:opacity .18s,color .18s,background .18s}
+      .card:hover .favbtn,.card:focus-visible .favbtn,.card .favbtn.on{opacity:1}
+      .card .favbtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+      .card .favbtn.on{color:#FFC24B;background:rgba(12,11,9,.75)}
+      .card .favbtn.on svg{fill:currentColor}
+      @media(pointer:coarse){.card .favbtn{opacity:1;background:rgba(12,11,9,.45)}.card .favbtn.on{background:rgba(12,11,9,.75)}}
+      .prof-av{display:inline-grid;place-items:center;border-radius:50%;color:#fff;font-weight:700;font-family:var(--disp);flex:none;line-height:1}
+      .prof-chip{display:inline-flex;align-items:center;gap:.5rem;padding:.38rem .85rem .38rem .42rem;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--txt);font-family:var(--body);font-size:.92rem;font-weight:600;cursor:pointer}
+      .prof-chip.on{border-color:var(--ember);box-shadow:0 0 0 1px var(--ember)}
+      .prof-chip svg{width:15px;height:15px}
+      .pl-icon.on{color:#FFC24B}
+      .pl-icon.on svg{fill:currentColor}
       .card .badges{position:absolute;top:.5rem;left:.5rem;display:flex;gap:.35rem}
       .card .qwrap{position:absolute;top:.5rem;right:.5rem}
       .card .playfab{position:absolute;inset:0;display:grid;place-items:center;background:rgba(4,5,8,.35);opacity:0;transition:opacity .18s}
@@ -2138,6 +2150,7 @@
         if(name==='Live TV')return '/live';
         if(name==='Sports')return '/sports';
         if(name==='My List')return '/list';
+        if(name==='Favourites')return '/favourites';
         const c=CAT_FOR_NAV[name];return c?'/cat/'+c:null;
       }
       const SXScroll={
@@ -2185,6 +2198,7 @@
             else if(name==='live')navTo('Live TV');
             else if(name==='sports')Sports.show();
             else if(name==='list')showMyList();
+            else if(name==='favourites')showFavourites();
             else if(name==='history')showHistory();
             else if(name==='browse')navTo('Browse All');
             else if(name==='categories')showCategories();
@@ -2612,38 +2626,179 @@
           if(u.pass!==await sha256(pass+'::streamix'))throw new Error('Incorrect password for this device account.');
           return Accounts.start(email);
         },
-        start(email){const u=Accounts.all()[email];RT.user={email,name:u.name};LS.set('session',email);Reco.invalidate();return RT.user},
+        start(email){const u=Accounts.all()[email];RT.user={email,name:u.name};LS.set('session',email);Reco.invalidate();Profiles.migrate();return RT.user},
         restore(){const em=LS.get('session','');if(em&&Accounts.all()[em]){RT.user={email:em,name:Accounts.all()[em].name}}},
-        signout(){RT.user=null;LS.del('session');Reco.invalidate()}
+        signout(){RT.user=null;LS.del('session');Reco.invalidate();Profiles.migrate()}
       };
       /* My List — per account, on-device */
       const MyList={
-        key(){return 'list_'+acctKey()},
+        key(){return 'list_'+scopeKey()},
         ids(){return LS.get(MyList.key(),[])},
         has(id){return MyList.ids().includes(id)},
         toggle(id){let l=MyList.ids();const on=l.includes(id);l=on?l.filter(x=>x!==id):[id].concat(l);LS.set(MyList.key(),l);return !on},
         set(ids){LS.set(MyList.key(),ids)}
       };
+      /* ============================== favourites + profiles (Phase A) ==============================
+         Profiles sit on top of the device account: one account (or the
+         guest) holds up to four profiles, and everything personal —
+         My List, favourites, watch history, Continue Watching and the
+         recommendation profile — is scoped to the ACTIVE profile via
+         scopeKey(). Switching profiles re-scopes all of it at once.
+         Data kept before profiles existed lives under the bare account
+         key; Profiles.migrate() moves it into the first profile, once,
+         so nothing a viewer already saved is lost. */
+      function scopeKey(){return acctKey()+'|p:'+Profiles.activeId()}
+      /* Favourites — per profile, on-device, same pattern as My List */
+      const Favs={
+        key(){return 'favs_'+scopeKey()},
+        ids(){return LS.get(Favs.key(),[])},
+        has(id){return Favs.ids().includes(id)},
+        toggle(id){let l=Favs.ids();const on=l.includes(id);l=on?l.filter(x=>x!==id):[id].concat(l);LS.set(Favs.key(),l);Reco.invalidate();return !on},
+        set(ids){LS.set(Favs.key(),ids)},
+        syncUI(id){const on=Favs.has(id);$$('[data-fav]').forEach(el=>{if(el.getAttribute('data-fav')===id){el.classList.toggle('on',on);el.setAttribute('aria-pressed',on?'true':'false')}})}
+      };
+      const PROF_HUES=[16,160,205,265,320,45];
+      const Profiles={
+        store(){return LS.get('profiles_v1',{})},
+        save(s){LS.set('profiles_v1',s)},
+        rec(acct){
+          acct=acct||acctKey();const s=Profiles.store();
+          if(!s[acct]||!Array.isArray(s[acct].list)||!s[acct].list.length){
+            const nm=acct==='guest'?'Profile 1':(((Accounts.all()[acct]||{}).name)||'Profile 1');
+            s[acct]={active:'p1',list:[{id:'p1',name:nm,hue:PROF_HUES[0]}]};Profiles.save(s);
+          }
+          if(!s[acct].list.some(p=>p.id===s[acct].active))s[acct].active=s[acct].list[0].id;
+          return s[acct];
+        },
+        list(){return Profiles.rec().list},
+        activeId(){return Profiles.rec().active},
+        active(){const r=Profiles.rec();return r.list.find(p=>p.id===r.active)||r.list[0]},
+        scopeOf(pid){return acctKey()+'|p:'+pid},
+        create(name){
+          const r=Profiles.rec();if(r.list.length>=4)return null;
+          const p={id:'p'+Date.now().toString(36),name:(name||'').trim().slice(0,24)||('Profile '+(r.list.length+1)),hue:PROF_HUES[r.list.length%PROF_HUES.length]};
+          r.list.push(p);const s=Profiles.store();s[acctKey()]=r;Profiles.save(s);return p;
+        },
+        rename(id,name){
+          const r=Profiles.rec();const p=r.list.find(x=>x.id===id);if(!p||!(name||'').trim())return false;
+          p.name=name.trim().slice(0,24);const s=Profiles.store();s[acctKey()]=r;Profiles.save(s);return true;
+        },
+        async remove(id){
+          const r=Profiles.rec();if(r.list.length<=1)return false;
+          const sc=Profiles.scopeOf(id);
+          LS.del('list_'+sc);LS.del('favs_'+sc);
+          try{
+            const hist=await IDB.all('history');for(const h of hist)if(h.acct===sc)await IDB.del('history',h.key);
+            const ints=await IDB.all('interactions');for(const i of ints)if(i.acct===sc)await IDB.del('interactions',i.key);
+          }catch(e){}
+          r.list=r.list.filter(x=>x.id!==id);if(r.active===id)r.active=r.list[0].id;
+          const s=Profiles.store();s[acctKey()]=r;Profiles.save(s);Reco.invalidate();return true;
+        },
+        switchTo(id){
+          const r=Profiles.rec();if(!r.list.some(p=>p.id===id)||r.active===id)return false;
+          r.active=id;const s=Profiles.store();s[acctKey()]=r;Profiles.save(s);
+          Reco.invalidate();refreshScopeUI();return true;
+        },
+        async migrate(){
+          const acct=acctKey();Profiles.rec(acct);
+          const flag='prof_migrated_'+acct;if(LS.get(flag,false))return;
+          const sc=acct+'|p:p1';
+          const legacyList=LS.get('list_'+acct,null);
+          if(Array.isArray(legacyList)&&legacyList.length&&!LS.get('list_'+sc,null))LS.set('list_'+sc,legacyList);
+          try{
+            const hist=await IDB.all('history');
+            for(const h of hist)if(h.acct===acct){await IDB.put('history',Object.assign({},h,{acct:sc,key:sc+'|'+h.channelId}));await IDB.del('history',h.key)}
+            const ints=await IDB.all('interactions');
+            for(const i of ints)if(i.acct===acct){await IDB.put('interactions',Object.assign({},i,{acct:sc,key:sc+'|'+i.channelId}));await IDB.del('interactions',i.key)}
+          }catch(e){}
+          LS.set(flag,true);Reco.invalidate();
+        },
+        avatarHTML(p,px){
+          px=px||30;const init=esc(String(p&&p.name||'P').trim().charAt(0).toUpperCase()||'P');
+          return '<span class="prof-av" style="width:'+px+'px;height:'+px+'px;font-size:'+Math.max(11,Math.round(px*0.44))+'px;background:hsl('+(p?p.hue:16)+' 52% 34%)">'+init+'</span>';
+        }
+      };
+      function refreshScopeUI(){
+        if(RT.view==='landing'||Player.isOpen())return;
+        const r=Router.cur;
+        if(r&&r!=='/')Router.apply(r);else showHome();
+      }
+      const ProfileUI={
+        edit(p,onDone){
+          const wrap=document.createElement('div');wrap.className='veil';
+          wrap.innerHTML='<div class="sheet" style="max-width:440px"><div class="sheet-head"><div><h3>'+(p?'Rename profile':'New profile')+'</h3><p>Profiles live on this device, under this account. Each one keeps its own My List, favourites and watch history.</p></div><button class="icon-btn x-btn" id="pu-x" aria-label="Close">'+ic('x')+'</button></div>'
+            +'<div class="sheet-body"><div class="form-err hidden" id="pu-err"></div><div class="field"><label for="pu-name">Profile name</label><input id="pu-name" type="text" maxlength="24" placeholder="e.g. Family" value="'+(p?esc(p.name):'')+'"></div>'
+            +'<button class="btn btn-acc" id="pu-go" style="width:100%;justify-content:center">'+(p?'Save Name':'Create Profile')+'</button></div></div>';
+          oroot.appendChild(wrap);
+          const close=()=>wrap.remove();
+          $('#pu-x',wrap).onclick=close;
+          wrap.addEventListener('click',e=>{if(e.target===wrap)close()});
+          const inp=$('#pu-name',wrap);setTimeout(()=>{try{inp.focus();inp.select()}catch(e){}},60);
+          $('#pu-go',wrap).onclick=()=>{
+            const name=inp.value.trim();const err=$('#pu-err',wrap);
+            if(name.length<1){err.textContent='Please enter a name.';err.classList.remove('hidden');return}
+            if(p){Profiles.rename(p.id,name);toast('Profile renamed.')}
+            else{const np=Profiles.create(name);if(!np){err.textContent='This account already has four profiles.';err.classList.remove('hidden');return}Profiles.switchTo(np.id);toast('You are now watching as '+np.name+'.')}
+            close();if(onDone)onDone();
+          };
+        }
+      };
+      /* favourite toggles live inside cards, sheets and the player; one
+         capture-phase handler serves them all, so a star tap never also
+         opens the channel underneath it */
+      document.addEventListener('click',e=>{
+        const fb=e.target&&e.target.closest?e.target.closest('[data-fav]'):null;if(!fb)return;
+        e.preventDefault();e.stopPropagation();
+        const id=fb.getAttribute('data-fav');if(!id)return;
+        const on=Favs.toggle(id);Favs.syncUI(id);
+        toast(on?'Added to Favourites.':'Removed from Favourites.','star');
+        if(Router.cur==='/favourites'&&!Player.isOpen())showFavourites();
+      },true);
+      /* ---------- intent preloading (fast start) ----------
+         Hovering, focusing or pressing a channel card warms the
+         connection to that channel's stream host (DNS + TLS) and
+         quietly requests its playlist, so pressing play starts from a
+         warm connection instead of a cold one. The billboard's next
+         slide is already fully pre-warmed by the preview engine.
+         Everything here is best-effort and silent. */
+      const IntentWarm={hosts:new Set(),lists:new Set(),
+        warm(ch){
+          if(!ch)return;const src=(ch.streams&&ch.streams[0])||ch.url;if(!src)return;
+          try{
+            const u=new URL(src,location.href);
+            if(!IntentWarm.hosts.has(u.origin)){
+              IntentWarm.hosts.add(u.origin);
+              const pc=document.createElement('link');pc.rel='preconnect';pc.href=u.origin;pc.crossOrigin='anonymous';document.head.appendChild(pc);
+              const dp=document.createElement('link');dp.rel='dns-prefetch';dp.href=u.origin;document.head.appendChild(dp);
+            }
+            if(!IntentWarm.lists.has(src)){
+              IntentWarm.lists.add(src);
+              try{fetch(src,{mode:'cors',credentials:'omit'}).then(r=>{if(r&&r.body){try{r.body.cancel()}catch(e){}}}).catch(()=>{})}catch(e){}
+            }
+          }catch(e){}
+        }};
+      ['pointerover','pointerdown'].forEach(ev=>document.addEventListener(ev,e=>{const el=e.target&&e.target.closest?e.target.closest('[data-play]'):null;if(el&&typeof DB!=='undefined'&&DB.byId)IntentWarm.warm(DB.byId[el.getAttribute('data-play')])},{passive:true}));
+      document.addEventListener('focusin',e=>{const el=e.target&&e.target.closest?e.target.closest('[data-play]'):null;if(el&&typeof DB!=='undefined'&&DB.byId)IntentWarm.warm(DB.byId[el.getAttribute('data-play')])});
       /* ============================== personalisation engine (on-device only) ==============================
          Weighted preference learning: duration .35, repeats .25, recency .20, favourites .15, interactions .05.
          Recommendation score: category .30, subcategory .25, language .10, country .10, recency .15, interaction .10.
          Nothing here is transmitted anywhere; it reads/writes IndexedDB on this device only. */
       const Reco={
         cache:null, cacheAt:0,
-        invalidate(){Reco.cache=null;Reco.cacheAt=0;IDB.del('reco','profile|'+acctKey())},
-        async history(){const all=await IDB.all('history');return all.filter(h=>h.acct===acctKey())},
-        async interactions(){const all=await IDB.all('interactions');return all.filter(h=>h.acct===acctKey())},
+        invalidate(){Reco.cache=null;Reco.cacheAt=0;IDB.del('reco','profile|'+scopeKey())},
+        async history(){const all=await IDB.all('history');return all.filter(h=>h.acct===scopeKey())},
+        async interactions(){const all=await IDB.all('interactions');return all.filter(h=>h.acct===scopeKey())},
         async recordWatch(ch,secs,startedAt){
           if(!RT.settings.personalisation)return;
-          const key=acctKey()+'|'+ch.id;const prev=await IDB.get('history',key);
-          const rec=prev||{key,acct:acctKey(),channelId:ch.id,name:ch.name,cat:ch.cat,subcat:ch.subcat,country:ch.country,lang:ch.lang,logo:ch.logo,totalSecs:0,sessions:0,lastWatched:0,firstWatched:Date.now()};
+          const key=scopeKey()+'|'+ch.id;const prev=await IDB.get('history',key);
+          const rec=prev||{key,acct:scopeKey(),channelId:ch.id,name:ch.name,cat:ch.cat,subcat:ch.subcat,country:ch.country,lang:ch.lang,logo:ch.logo,totalSecs:0,sessions:0,lastWatched:0,firstWatched:Date.now()};
           rec.totalSecs+=Math.round(secs);rec.sessions+=1;rec.lastWatched=Date.now();rec.lastStart=startedAt||Date.now();
           rec.name=ch.name;rec.cat=ch.cat;rec.subcat=ch.subcat;rec.country=ch.country;rec.lang=ch.lang;rec.logo=ch.logo;
           await IDB.put('history',rec);Reco.invalidate();
         },
         async recordInteraction(ch){
-          const key=acctKey()+'|'+ch.id;const prev=await IDB.get('interactions',key);
-          await IDB.put('interactions',prev?{key,acct:acctKey(),channelId:ch.id,count:prev.count+1,lastAt:Date.now()}:{key,acct:acctKey(),channelId:ch.id,count:1,lastAt:Date.now()});
+          const key=scopeKey()+'|'+ch.id;const prev=await IDB.get('interactions',key);
+          await IDB.put('interactions',prev?{key,acct:scopeKey(),channelId:ch.id,count:prev.count+1,lastAt:Date.now()}:{key,acct:scopeKey(),channelId:ch.id,count:1,lastAt:Date.now()});
         },
         async profile(){
           if(Reco.cache&&Date.now()-Reco.cacheAt<60000)return Reco.cache;
@@ -2720,11 +2875,11 @@
           }).filter(x=>x.s>0.12).sort((x,y)=>y.s-x.s);
           return scored.slice(0,n).map(x=>x.c);
         },
-        async clearHistory(){const all=await IDB.all('history');for(const h of all)if(h.acct===acctKey())await IDB.del('history',h.key);Reco.invalidate()},
-        async resetProfile(){await Reco.clearHistory();const all=await IDB.all('interactions');for(const i of all)if(i.acct===acctKey())await IDB.del('interactions',i.key);Reco.invalidate()},
+        async clearHistory(){const all=await IDB.all('history');for(const h of all)if(h.acct===scopeKey())await IDB.del('history',h.key);Reco.invalidate()},
+        async resetProfile(){await Reco.clearHistory();const all=await IDB.all('interactions');for(const i of all)if(i.acct===scopeKey())await IDB.del('interactions',i.key);Reco.invalidate()},
         async exportData(){
           const data={exportedAt:new Date().toISOString(),account:RT.user?{name:RT.user.name,email:RT.user.email}:'guest',
-            myList:MyList.ids(),history:await Reco.history(),interactions:await Reco.interactions(),settings:RT.settings,region:RT.region};
+            myList:MyList.ids(),favourites:Favs.ids(),profile:Profiles.active().name,history:await Reco.history(),interactions:await Reco.interactions(),settings:RT.settings,region:RT.region};
           const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
           const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='streamix-my-data.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
         },
@@ -2810,6 +2965,7 @@
         return '<button class="card '+(opts.variant||'')+'" data-play="'+esc(ch.id)+'" aria-label="Watch '+esc(ch.name)+'">'
           +'<span style="display:block;position:relative">'+logoTile(ch)+badges(ch)
           +'<span class="playfab"><span><svg viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg></span></span>'
+          +'<span class="favbtn'+(Favs.has(ch.id)?' on':'')+'" data-fav="'+esc(ch.id)+'" role="button" aria-pressed="'+(Favs.has(ch.id)?'true':'false')+'" aria-label="Favourite '+esc(ch.name)+'">'+ic('star','sm')+'</span>'
           +'<span class="flagbg">'+esc(countryFlag(ch.country))+'</span></span>'
           +'<span class="cname">'+esc(ch.name)+'</span>'
           +'<span class="cmeta" style="display:block">'+esc(meta)+'</span>'
@@ -2916,7 +3072,7 @@
         $('#land-signin').onclick=()=>Auth.open('signin');$('#land-signin2').onclick=()=>Auth.open('signin');
       }
       /* ============================== app shell ============================== */
-      const NAV=[['Home','home'],['Live TV','tv'],['Sports','trophy'],['News','news'],['Movies','film'],['Shows','layers'],['Music','music'],['Kids','smile'],['My List','list']];
+      const NAV=[['Home','home'],['Live TV','tv'],['Sports','trophy'],['News','news'],['Movies','film'],['Shows','layers'],['Music','music'],['Kids','smile'],['My List','list'],['Favourites','star']];
       function renderAppShell(){
         root.innerHTML='<div id="view-app">'
         +deskNoteHTML()
@@ -2986,6 +3142,12 @@
           +opt('light','sun','Light','')
           +opt('auto','monitor','Auto','System · '+(themeCur==='light'?'Light':'Dark'));
       }
+      function profilesGroupHTML(){
+        const list=Profiles.list();const act=Profiles.activeId();
+        return '<div class="mi-group">Profiles</div>'
+          +list.map(p=>'<button class="menu-item" data-prof="'+esc(p.id)+'" role="menuitemradio" aria-checked="'+(p.id===act)+'">'+Profiles.avatarHTML(p,26)+esc(p.name)+(p.id===act?'<span class="mi-check">'+ic('check','sm')+'</span>':'')+'</button>').join('')
+          +'<button class="menu-item" data-act="profiles">'+ic('sliders')+'Manage Profiles</button>';
+      }
       function toggleAvatar(){
         const pop=$('#avatar-pop');const bp=$('#bell-pop');if(bp)bp.innerHTML='';
         if(pop.innerHTML){const m=pop.querySelector('.menu-pop');if(m&&m.classList.contains('closing')){clearTimeout(pop._ct);pop.innerHTML=''}else{closePop(pop,true);return}}
@@ -2993,18 +3155,22 @@
         pop.innerHTML='<div class="menu-pop">'
           +(u?'<div class="mp-head"><span class="avatar-btn">'+esc(initials(u.name))+'</span><span><span class="mp-name">'+esc(u.name)+'</span><br><span class="mp-sub">View profile</span></span></div>'
               +'<button class="menu-item lead" data-act="profile">'+ic('user')+'View profile</button>'
+              +'<button class="menu-item" data-act="favs">'+ic('star')+'Favourites</button>'
               +'<button class="menu-item" data-act="list">'+ic('plus')+'My List</button>'
               +'<button class="menu-item" data-act="history">'+ic('clock')+'Watch History</button>'
               +'<button class="menu-item" data-act="settings">'+ic('sliders')+'Settings</button>'
               +'<button class="menu-item" data-act="install">'+ic('download')+'Install App</button>'
+              +profilesGroupHTML()
               +appearanceGroupHTML()
               +'<button class="menu-item" data-act="signout">'+ic('logout')+'Sign Out</button>'
             :'<div class="mp-head"><span class="avatar-btn">G</span><span><span class="mp-name">Guest</span><br><span class="mp-sub">Browsing as guest</span></span></div>'
               +'<button class="menu-item lead" data-act="signin">'+ic('user')+'Sign In</button>'
+              +'<button class="menu-item" data-act="favs">'+ic('star')+'Favourites</button>'
               +'<button class="menu-item" data-act="list">'+ic('plus')+'My List</button>'
               +'<button class="menu-item" data-act="history">'+ic('clock')+'Watch History</button>'
               +'<button class="menu-item" data-act="settings">'+ic('sliders')+'Settings</button>'
               +'<button class="menu-item" data-act="install">'+ic('download')+'Install App</button>'
+              +profilesGroupHTML()
               +appearanceGroupHTML())
           +'</div>';
         const ab=$('#btn-avatar');if(ab)ab.classList.add('open');
@@ -3012,12 +3178,15 @@
           if(a==='signout'){Accounts.signout();toast('Signed out. See you soon.');refreshAvatar();showHome()}
           else if(a==='signin')Auth.open('signin');
           else if(a==='list')showMyList();
+          else if(a==='favs')showFavourites();
+          else if(a==='profiles')Pages.open('settings');
           else if(a==='history')showHistory();
           else if(a==='settings')Pages.open('settings');
           else if(a==='install')promptInstall();
           else if(a==='profile')Pages.open('profile');
         });
         $$('#avatar-pop [data-theme-pick]').forEach(b=>b.onclick=()=>{applyTheme(b.getAttribute('data-theme-pick'));closePop(pop,true);toggleAvatar()});
+        $$('#avatar-pop [data-prof]').forEach(b=>b.onclick=()=>{const id=b.getAttribute('data-prof');closePop(pop,true);if(Profiles.switchTo(id))toast('You are now watching as '+Profiles.active().name+'.')});
       }
       function refreshAvatar(){const b=$('#btn-avatar');if(b)b.textContent=RT.user?initials(RT.user.name):'G'}
       /* ---------- nav selection indicator (shared desktop + Android) ----------
@@ -3071,6 +3240,7 @@
         if(deepLinkId())SXNav.watchPending=true; /* the boot deep link is consumed below, after the first view renders */
         await loadCatalogue();
         Accounts.restore();
+        Profiles.migrate();
         if(LS.get('region_set',false)){
           /* the viewer's own pick — kept exactly, never overridden */
           RT.region=LS.get('region','');
@@ -3622,6 +3792,9 @@
           recent.forEach(c=>used.add(c.id));
           if(recent.length)html+=rowHTML('cw','Continue Watching','Live channels you watched recently',recent,{variant:'wide',perCard:c=>{const h=hist.find(x=>x.channelId===c.id);return{cw:'Watched '+fmtDur(h.totalSecs)+' · '+timeAgo(h.lastWatched)}}});
         }
+        /* Favourites \u2014 this profile's starred channels, most recent first */
+        {const favItems=Favs.ids().map(id=>DB.byId[id]).filter(Boolean).filter(c=>!used.has(c.id));favItems.forEach(c=>used.add(c.id));
+        if(favItems.length)html+=rowHTML('favs','Favourites','Starred by '+Profiles.active().name+' on this device',favItems.slice(0,12),{});}
         /* Recommended for You */
         if(RT.settings.personalisation&&prof&&prof.hasHistory){
           const rec=await Reco.recommend(12,used);rec.items.forEach(c=>used.add(c.id));
@@ -3732,6 +3905,7 @@
         if(name==='Home')return showHome();
         if(name==='Sports')return Sports.show();
         if(name==='My List')return showMyList();
+        if(name==='Favourites')return showFavourites();
         if(name==='Browse All')return showGrid({title:'Browse All Channels',sub:'The full collection — search and sort, or open Filters on Home',items:DB.channels.slice(),searchable:true,route:'/browse'});
         if(name==='Countries')return showCountries();
         if(name==='Languages')return showLanguages();
@@ -3947,6 +4121,12 @@
         const ids=MyList.ids();const items=ids.map(id=>DB.byId[id]).filter(Boolean);
         showGrid({title:'My List',sub:RT.user?('Saved by '+RT.user.name+' on this device'):'Saved on this device',items,nav:'My List'});
         if(!items.length){const e=$('#grid-empty');e.classList.remove('hidden');e.querySelector('p').textContent='Tap “My List” on any channel and it will wait for you here.'}
+      }
+      async function showFavourites(){
+        stopHero();RT.view='grid';setNav('Favourites');
+        const ids=Favs.ids();const items=ids.map(id=>DB.byId[id]).filter(Boolean);
+        showGrid({title:'Favourites',sub:Profiles.active().name+'\u2019s starred channels \u00b7 saved on this device',items,nav:'Favourites'});
+        if(!items.length){const e=$('#grid-empty');if(e){e.classList.remove('hidden');e.querySelector('p').textContent='Tap the star on any channel and it will wait for you here.'}}
       }
       async function showHistory(){
         stopHero();RT.view='grid';setNav('');
@@ -4245,7 +4425,7 @@
       const ChannelInfo={
         async open(ch){
           Reco.recordInteraction(ch);
-          const inList=MyList.has(ch.id);
+          const inList=MyList.has(ch.id);const inFav=Favs.has(ch.id);
           const tier=tierOf(ch);
           const wrap=document.createElement('div');wrap.className='veil';wrap.id='ci-veil';
           wrap.innerHTML='<div class="sheet wide"><div class="ci-hero"><div class="ci-logo" style="background:var(--surface-1)">'
@@ -4257,6 +4437,7 @@
             +'<div class="sheet-body">'
             +'<div style="display:flex;gap:.6rem;flex-wrap:wrap"><button class="btn btn-acc" id="ci-play">'+ic('play')+' Watch Live</button>'
             +'<button class="btn btn-ghost" id="ci-list">'+ic(inList?'check':'plus')+' '+(inList?'In My List':'Add to My List')+'</button>'
+            +'<button class="btn btn-ghost" id="ci-fav">'+ic('star')+' '+(inFav?'Favourited':'Favourite')+'</button>'
             +'<button class="btn btn-ghost" id="ci-share">'+ic('share')+' Share</button></div>'
             +'<div class="epg-box" id="ci-epg"><span class="epg-none">Checking the programme guide…</span></div>'
             +'<h4 style="font-family:var(--disp);margin:1.3rem 0 .4rem">About this channel</h4>'
@@ -4270,6 +4451,7 @@
           $('#ci-x',wrap).onclick=close;
           $('#ci-play',wrap).onclick=()=>{close();Player.open(ch)};
           $('#ci-list',wrap).onclick=e=>{const on=MyList.toggle(ch.id);e.currentTarget.innerHTML=ic(on?'check':'plus')+' '+(on?'In My List':'Add to My List');toast(on?'Added to My List.':'Removed from My List.')};
+          $('#ci-fav',wrap).onclick=e=>{const on=Favs.toggle(ch.id);Favs.syncUI(ch.id);e.currentTarget.innerHTML=ic('star')+' '+(on?'Favourited':'Favourite');toast(on?'Added to Favourites.':'Removed from Favourites.')};
           $('#ci-share',wrap).onclick=()=>shareChannel(ch);
           EPG.get(ch.id).then(epg=>{
             const box=$('#ci-epg',wrap);if(!box)return;
@@ -4298,8 +4480,10 @@
             +'<div class="field"><label for="au-pass">Password</label><input id="au-pass" type="password" autocomplete="'+(m==='signin'?'current-password':'new-password')+'" placeholder="••••••••"></div>'
             +'<button class="btn btn-acc" id="au-go" style="width:100%;justify-content:center">'+(m==='signin'?'Sign In':'Create Account')+'</button>'
             +'<p class="form-note">'+(m==='signin'?'New here? <a href="#" id="au-swap" style="color:var(--txt);font-weight:600;text-decoration:underline">Create an account</a>':'Already have one? <a href="#" id="au-swap" style="color:var(--txt);font-weight:600;text-decoration:underline">Sign in</a>')+'<br>Your account, watch history and My List stay on this device and are never sent anywhere.</p>'
+            +'<div class="field" style="margin-top:1rem"><label>Watching as</label><div id="au-profiles" style="display:flex;gap:.5rem;flex-wrap:wrap"></div><p class="form-note" style="margin-top:.45rem">Profiles on this device account \u2014 each keeps its own lists, favourites and history.</p></div>'
             +'</div></div>';
             $('#au-x',wrap).onclick=()=>wrap.remove();
+            {const ap=$('#au-profiles',wrap);if(ap){const fill=()=>{ap.innerHTML=Profiles.list().map(p=>'<button type="button" class="prof-chip'+(p.id===Profiles.activeId()?' on':'')+'" data-auprof="'+esc(p.id)+'">'+Profiles.avatarHTML(p,24)+esc(p.name)+'</button>').join('');$$('#au-profiles [data-auprof]',wrap).forEach(b=>b.onclick=()=>{Profiles.switchTo(b.getAttribute('data-auprof'));fill()})};fill()}}
             $('#au-swap',wrap).onclick=e=>{e.preventDefault();render(m==='signin'?'signup':'signin')};
             $('#au-go',wrap).onclick=async()=>{
               const email=$('#au-email',wrap).value,pass=$('#au-pass',wrap).value;const err=$('#au-err',wrap);
@@ -4355,12 +4539,25 @@
          the billboard preview (always Auto) and the player, only while
          no manual pick is in force. Returns the floor level index it
          set, or -1 when it set none (data saver / no levels). */
-      function applyAutoQuality(hls,lv,ds){
+      function applyAutoQuality(hls,lv,ds,fastStart){
         if(!hls||!lv||!lv.length)return -1;
         if(ds){let cap=0;lv.forEach((l,i)=>{if((l.height||0)<=480)cap=i});try{hls.autoLevelCapping=cap}catch(e){}return -1}
         let start=-1;lv.forEach((l,i)=>{if((l.height||0)===1080&&(start<0||(l.bitrate||0)>(lv[start].bitrate||0)))start=i});
         if(start<0){let best=0;lv.forEach((l,i)=>{if((l.bitrate||0)>(lv[best].bitrate||0))best=i});start=best}
         let floor=0,floorH=-1;lv.forEach((l,i)=>{const h=l.height||0;if(h<=720&&h>=floorH){floorH=h;floor=i}});
+        if(fastStart){
+          /* fast start (Phase A): open on a low rung so the first frame
+             lands quickly, with the ABR floor temporarily at that rung;
+             Player.armRamp raises the floor to the 720p rung once
+             playback is under way, so the flagship rule governs AUTO
+             steady state exactly as before. Manual picks never pass
+             through here and are never touched by the ramp. */
+          let low=-1;lv.forEach((l,i)=>{const h=l.height||0;if(h>0&&h<=480&&(low<0||(l.bitrate||0)>(lv[low].bitrate||0)))low=i});
+          if(low<0){let minH=Infinity;lv.forEach((l,i)=>{const h=l.height||0;if(h>0&&h<minH){minH=h;low=i}})}
+          if(low<0)low=0;
+          try{hls.startLevel=low;hls.minAutoLevel=low}catch(e){}
+          return floor;
+        }
         try{hls.startLevel=start;hls.minAutoLevel=floor}catch(e){}
         return floor;
       }
@@ -4398,6 +4595,7 @@
             +'<span style="width:1px;height:26px;background:rgba(255,255,255,.18)"></span>'
             +'<div class="pl-title"><span class="pt-name"><span id="pl-live-slot"></span>'+esc(ch.name)+'</span><span class="pt-meta" style="display:block">'+esc(ch.subcat||catLabel(ch.cat))+' · '+esc(countryName(ch.country))+' · '+esc(langName(ch.lang))+'</span></div>'
             +'<div class="pl-top-right"><span class="speed-chip unmeasured" title="Estimated bandwidth">'+ic('gauge')+'<span class="speed-val" id="pl-bw">—</span></span>'
+            +'<button class="pl-icon'+(Favs.has(ch.id)?' on':'')+'" id="pl-fav-btn" data-fav="'+esc(ch.id)+'" aria-label="Favourite this channel" aria-pressed="'+(Favs.has(ch.id)?'true':'false')+'">'+ic('star')+'</button>'
             +'<button class="pl-icon" id="pl-share-btn" aria-label="Share this channel">'+ic('share')+'</button>'
             +'<button class="pl-icon" id="pl-info-btn" aria-label="Stream info">'+ic('info')+'</button>'
             +'<button class="pl-icon" id="pl-mini-btn" aria-label="Mini player">'+ic('min')+'</button>'
@@ -4578,8 +4776,8 @@
                 s.levels.forEach((l,i)=>{const d=Math.abs((l.height||0)-s.manualQ);if(d<bestD||(d===bestD&&idx>=0&&(l.bitrate||0)>(s.levels[idx].bitrate||0))){bestD=d;idx=i}});
                 if(idx>=0){try{hls.autoLevelCapping=-1;hls.currentLevel=idx}catch(err){}}
               }else{
-                const fl=applyAutoQuality(hls,s.levels,!!RT.settings.dataSaver);
-                if(fl>=0){s.qFloor=fl;s.qFloorDropped=false}
+                const fl=applyAutoQuality(hls,s.levels,!!RT.settings.dataSaver,true);
+                if(fl>=0){s.qFloor=fl;s.qFloorDropped=false;Player.armRamp(hls)}
               }
               Player.syncQualityLabel();v.play().catch(()=>{s.loading=false;Player.setStatus('paused')})});
             hls.on(HlsLib.Events.LEVEL_SWITCHED,(e,data)=>{Player.syncQualityLabel()});
@@ -4628,7 +4826,20 @@
             Player.sourceFailed('The stream stalled and did not recover.');
           },8000);
         },
-        destroyHls(){const s=Player.s;if(s&&s.hls){try{s.hls.destroy()}catch(e){}s.hls=null}},
+        /* fast-start ramp: six seconds into playback the AUTO floor
+           rises to the 720p rung and ABR may climb to the best
+           rendition. Cancelled by any manual quality pick, by the
+           stall ladder's floor drop, and on source change. */
+        armRamp(hls){
+          const s=Player.s;if(!s)return;
+          if(s.rampTimer)clearTimeout(s.rampTimer);
+          s.rampTimer=setTimeout(()=>{
+            s.rampTimer=null;
+            if(Player.s!==s||s.hls!==hls||s.manualQ!=null||s.dead||s.qFloorDropped)return;
+            try{hls.minAutoLevel=s.qFloor}catch(e){}
+          },6000);
+        },
+        destroyHls(){const s=Player.s;if(s&&s.rampTimer){clearTimeout(s.rampTimer);s.rampTimer=null}if(s&&s.hls){try{s.hls.destroy()}catch(e){}s.hls=null}},
         onHlsError(data){
           const s=Player.s;if(!s||!data)return;
           const HlsLib=window.Hls;const v=Player.video();
@@ -4720,12 +4931,12 @@
            data-saver cap when that is on — for this playback too. */
         setQuality(q){
           const s=Player.s;if(!s||!s.hls)return;const hls=s.hls;
-          if(q<0){s.manualQ=null;
+          if(q<0){s.manualQ=null;if(s.rampTimer){clearTimeout(s.rampTimer);s.rampTimer=null}
             try{hls.autoLevelCapping=-1;hls.minAutoLevel=s.qFloorDropped?0:(s.qFloor|0);
               if(RT.settings.dataSaver&&s.levels.length){let cap=0;s.levels.forEach((l,i)=>{if((l.height||0)<=480)cap=i});hls.autoLevelCapping=cap}
               hls.currentLevel=-1}catch(e){}
             return}
-          const l=s.levels[q];if(!l)return;s.manualQ=l.height||0;
+          const l=s.levels[q];if(!l)return;s.manualQ=l.height||0;if(s.rampTimer){clearTimeout(s.rampTimer);s.rampTimer=null}
           try{hls.autoLevelCapping=-1;hls.currentLevel=q}catch(e){}
         },
         syncQualityLabel(){const s=Player.s;const btn=$('#pl-q-btn');if(!btn||!s)return;const hls=s.hls;
@@ -4906,6 +5117,11 @@
           +'<div class="tech-grid"><div class="tech-cell"><b>'+hist.length+'</b><span>channels watched</span></div><div class="tech-cell"><b>'+fmtDur(totalSecs)+'</b><span>total watch time</span></div><div class="tech-cell"><b>'+MyList.ids().length+'</b><span>channels in My List</span></div><div class="tech-cell"><b>'+esc(RT.regionName)+'</b><span>your region</span></div></div>'
           +'<div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-top:1.4rem"><button class="btn btn-ghost" id="pf-history">'+ic('clock')+' Watch History</button><button class="btn btn-ghost" id="pf-list">'+ic('list')+' My List</button><button class="btn btn-ghost" id="pf-settings">'+ic('sliders')+' Settings</button>'
           +(u?'<button class="btn btn-ghost" id="pf-out">'+ic('logout')+' Sign Out</button>':'<button class="btn btn-acc" id="pf-in">Sign In</button>')+'</div>';
+          {const pchips=document.createElement('div');pchips.style.cssText='display:flex;gap:.5rem;flex-wrap:wrap;margin:0 0 1.2rem;align-items:center';
+          pchips.innerHTML='<span style="color:var(--mut);font-weight:600;margin-right:.2rem">Watching as</span>'+Profiles.list().map(p=>'<button class="prof-chip'+(p.id===Profiles.activeId()?' on':'')+'" data-pchip="'+esc(p.id)+'">'+Profiles.avatarHTML(p,24)+esc(p.name)+'</button>').join('')+'<button class="prof-chip" data-pmanage="1">'+ic('sliders','sm')+'Manage</button>';
+          body.insertBefore(pchips,body.children[2]||null);
+          $$('[data-pchip]',pchips).forEach(b=>b.onclick=()=>{if(Profiles.switchTo(b.getAttribute('data-pchip')))toast('You are now watching as '+Profiles.active().name+'.')});
+          const pm=$('[data-pmanage]',pchips);if(pm)pm.onclick=()=>Pages.open('settings');}
           $('#pf-history').onclick=()=>showHistory();$('#pf-list').onclick=()=>showMyList();$('#pf-settings').onclick=()=>Pages.open('settings');
           const out=$('#pf-out');if(out)out.onclick=()=>{Accounts.signout();refreshAvatar();toast('Signed out.');showHome()};
           const inn=$('#pf-in');if(inn)inn.onclick=()=>Auth.open('signin');
@@ -4915,6 +5131,7 @@
           const countries=API.countries();
           body.innerHTML='<h2>Settings</h2>'
           +'<h3>Account</h3><p>'+(RT.user?('Signed in as <b>'+esc(RT.user.name)+'</b> ('+esc(RT.user.email)+') — stored on this device only.'):'You are browsing as a guest.')+'</p>'
+          +'<h3>Profiles</h3><p style="color:var(--mut)">Up to four profiles on this account \u2014 each with its own My List, favourites, watch history and recommendations, all kept on this device.</p><div id="set-profiles"></div>'
           +'<h3>Appearance</h3>'
           +'<button class="radio-row" id="set-theme-dark"><span class="radio-dot"></span>'+ic('moon')+'Dark<span class="rc">Charcoal &amp; ember</span></button>'
           +'<button class="radio-row" id="set-theme-light"><span class="radio-dot"></span>'+ic('sun')+'Light<span class="rc">Warm paper &amp; ember</span></button>'
@@ -4940,6 +5157,20 @@
           +'<h3>Channels</h3><p>'+(st.totalChannels||0).toLocaleString('en-IN')+' channels · '+API.countries().length+' countries · '+esc(st.languages||'')+' languages — all free to watch, provided by their broadcasters.</p>'
           +'<div class="creator-sig"><span class="sig-mark"><svg viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg></span>Created by Raheem<span>· STREAMIX</span></div>';
           $('#set-region').onchange=e=>setRegion(e.target.value);
+          const renderProfiles=()=>{
+            const box=$('#set-profiles');if(!box)return;const list=Profiles.list();const act=Profiles.activeId();
+            box.innerHTML=list.map(p=>'<div class="switch-row"><div class="sr-txt" style="display:flex;align-items:center;gap:.65rem">'+Profiles.avatarHTML(p,34)+'<span><b>'+esc(p.name)+'</b><span>'+(p.id===act?'Active profile':'Saved on this device')+'</span></span></div><span style="display:flex;gap:.4rem;flex:none">'
+              +(p.id===act?'':'<button class="btn btn-ghost" data-puse="'+esc(p.id)+'">Use</button>')
+              +'<button class="btn btn-ghost" data-pedit="'+esc(p.id)+'">Rename</button>'
+              +(list.length>1?'<button class="btn btn-ghost" data-pdel="'+esc(p.id)+'">Delete</button>':'')
+              +'</span></div>').join('')
+              +(list.length<4?'<button class="set-btn" id="set-padd">'+ic('plus')+'Add Profile</button>':'<p style="color:var(--mut)">Four profiles \u2014 the maximum on one account.</p>');
+            $$('#set-profiles [data-puse]').forEach(b=>b.onclick=()=>{if(Profiles.switchTo(b.getAttribute('data-puse'))){toast('You are now watching as '+Profiles.active().name+'.');Pages.open('settings')}});
+            $$('#set-profiles [data-pedit]').forEach(b=>b.onclick=()=>{const p=Profiles.list().find(x=>x.id===b.getAttribute('data-pedit'));if(p)ProfileUI.edit(p,()=>Pages.open('settings'))});
+            $$('#set-profiles [data-pdel]').forEach(b=>b.onclick=()=>{const p=Profiles.list().find(x=>x.id===b.getAttribute('data-pdel'));if(p)confirmSheet('Delete this profile?',p.name+' and its My List, favourites and watch history on this device will be deleted. This cannot be undone.',async()=>{await Profiles.remove(p.id);toast('Profile deleted.');Pages.open('settings')},true)});
+            const add=$('#set-padd');if(add)add.onclick=()=>ProfileUI.edit(null,()=>Pages.open('settings'));
+          };
+          renderProfiles();
           const syncThemeRows=()=>{const d=$('#set-theme-dark'),l=$('#set-theme-light'),a=$('#set-theme-auto'),arc=$('#set-theme-auto-rc');
             if(d)d.classList.toggle('on',themePref==='dark');if(l)l.classList.toggle('on',themePref==='light');if(a)a.classList.toggle('on',themePref==='auto');
             if(arc)arc.textContent='Follows this device · currently '+(themeCur==='light'?'Light':'Dark')};
@@ -4953,7 +5184,7 @@
           sw('#sw-ds',()=>RT.settings.dataSaver,v=>{RT.settings.dataSaver=v;toast(v?'Data saver on — channels will use less data from the next one you open.':'Data saver off — full quality restored.')});
           sw('#sw-perso',()=>RT.settings.personalisation,v=>{RT.settings.personalisation=v;Reco.invalidate()});
           $('#set-clearhist').onclick=()=>confirmSheet('Clear watch history?','Your watch history on this device will be deleted. Recommendations will return to their starting point.',async()=>{await Reco.clearHistory();toast('Watch history cleared.');Pages.open('settings')});
-          $('#set-reset').onclick=()=>confirmSheet('Reset recommendations?','Your recommendation profile and interactions on this device will be cleared. Watch history stays.',async()=>{const ints=await IDB.all('interactions');for(const i of ints)if(i.acct===acctKey())await IDB.del('interactions',i.key);Reco.invalidate();toast('Recommendations reset.');Pages.open('settings')});
+          $('#set-reset').onclick=()=>confirmSheet('Reset recommendations?','Your recommendation profile and interactions on this device will be cleared. Watch history stays.',async()=>{const ints=await IDB.all('interactions');for(const i of ints)if(i.acct===scopeKey())await IDB.del('interactions',i.key);Reco.invalidate();toast('Recommendations reset.');Pages.open('settings')});
           $('#set-export').onclick=()=>Reco.exportData().then(()=>toast('Your data file is downloading.','download'));
           $('#set-managelist').onclick=()=>showMyList();
           $('#set-deleteall').onclick=()=>confirmSheet('Delete all local personalisation data?','Watch history, interactions, My List and your recommendation profile on this device will be deleted. This cannot be undone.',async()=>{await Reco.deleteAllPersonal();toast('All local personalisation data deleted.');Pages.open('settings')},true);
