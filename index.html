@@ -4731,17 +4731,20 @@
         syncQualityLabel(){const s=Player.s;const btn=$('#pl-q-btn');if(!btn||!s)return;const hls=s.hls;
           if(!hls){btn.innerHTML='Auto '+ic('chevD','sm');return}
           const lvl=hls.autoLevelEnabled?-1:hls.currentLevel;const cur=hls.levels&&hls.levels[hls.nextLevel>=0?hls.nextLevel:hls.currentLevel];
-          btn.innerHTML=(lvl===-1?'Auto':'Manual')+(cur&&cur.height?' ('+cur.height+'p)':'')+' '+ic('chevD','sm')},
+          const qTxt=cur&&cur.height?cur.height+'p'+(cur.frameRate&&cur.frameRate>30?Math.round(cur.frameRate):''):'';
+          btn.innerHTML=(lvl===-1?('Auto'+(qTxt?' ('+qTxt+')':'')):(qTxt||'Auto'))+' '+ic('chevD','sm')},
         menu(kind){
           const s=Player.s;const slot=$('#pl-menu-slot');if(!slot)return;
           if(s.menu===kind){Player.closeMenu();return}
           s.menu=kind;const v=Player.video();let h='<div class="pl-menu">';
           if(kind==='quality'){
             h+='<h5>Quality</h5>';
-            if(RT.settings.dataSaver)h+='<p style="color:var(--dim);font-size:.8rem;padding:.1rem .6rem .3rem">Data saver is on — it caps Auto only. Pick any quality here and it plays exactly as chosen.</p>';
-            if(s.hls&&s.levels.length){h+='<button class="menu-item" data-q="-1">'+(RT.settings.dataSaver?'Auto — data saver, up to 480p':'Auto — 1080p first, 720p floor')+(s.hls.autoLevelEnabled?'<span class="tick">'+ic('check','sm')+'</span>':'')+'</button>'
-              +s.levels.map((l,i)=>'<button class="menu-item" data-q="'+i+'">'+l.height+'p · '+Math.round((l.bitrate||0)/1000)+' kbps'+(!s.hls.autoLevelEnabled&&s.hls.currentLevel===i?'<span class="tick">'+ic('check','sm')+'</span>':'')+'</button>').join('')}
-            else h+='<button class="menu-item" data-q="-1">Auto — handled by the browser</button>';
+            if(RT.settings.dataSaver)h+='<p style="color:var(--dim);font-size:.8rem;padding:.1rem .6rem .3rem">Data saver is on. Pick any quality here and it plays exactly as chosen.</p>';
+            if(s.hls&&s.levels.length){const qLbl=l=>{if(!l||!l.height)return '';return l.height+'p'+(l.frameRate&&l.frameRate>30?Math.round(l.frameRate):'')};
+              const curL=s.hls.levels[s.hls.nextLevel>=0?s.hls.nextLevel:s.hls.currentLevel];
+              h+='<button class="menu-item" data-q="-1">Auto'+(qLbl(curL)?' ('+qLbl(curL)+')':'')+(s.hls.autoLevelEnabled?'<span class="tick">'+ic('check','sm')+'</span>':'')+'</button>'
+              +s.levels.map((l,i)=>'<button class="menu-item" data-q="'+i+'">'+(qLbl(l)||((l.height||0)+'p'))+(!s.hls.autoLevelEnabled&&s.hls.currentLevel===i?'<span class="tick">'+ic('check','sm')+'</span>':'')+'</button>').join('')}
+            else h+='<button class="menu-item" data-q="-1">Auto</button>';
           }else if(kind==='subs'){
             h+='<h5>Subtitles</h5><button class="menu-item" data-sub="-1">Off</button>';
             let any=false;
@@ -4947,7 +4950,7 @@
           $('#set-install').onclick=()=>promptInstall();
           const sw=(id,get,set)=>{const el=$(id);el.onclick=()=>{const v=!get();set(v);el.setAttribute('aria-checked',v);saveSettings();toast(v?'Turned on.':'Turned off.')}};
           sw('#sw-hero',()=>RT.settings.heroPreview,v=>RT.settings.heroPreview=v);
-          sw('#sw-ds',()=>RT.settings.dataSaver,v=>{RT.settings.dataSaver=v;toast(v?'Data saver on — streams cap at 480p from the next channel.':'Data saver off — full quality restored.')});
+          sw('#sw-ds',()=>RT.settings.dataSaver,v=>{RT.settings.dataSaver=v;toast(v?'Data saver on — channels will use less data from the next one you open.':'Data saver off — full quality restored.')});
           sw('#sw-perso',()=>RT.settings.personalisation,v=>{RT.settings.personalisation=v;Reco.invalidate()});
           $('#set-clearhist').onclick=()=>confirmSheet('Clear watch history?','Your watch history on this device will be deleted. Recommendations will return to their starting point.',async()=>{await Reco.clearHistory();toast('Watch history cleared.');Pages.open('settings')});
           $('#set-reset').onclick=()=>confirmSheet('Reset recommendations?','Your recommendation profile and interactions on this device will be cleared. Watch history stays.',async()=>{const ints=await IDB.all('interactions');for(const i of ints)if(i.acct===acctKey())await IDB.del('interactions',i.key);Reco.invalidate();toast('Recommendations reset.');Pages.open('settings')});
