@@ -324,18 +324,6 @@
       .card.mini img.logo{max-height:56%}
       .rank-num{font-family:var(--disp);font-weight:600;font-size:1.05rem;color:var(--txt);margin-right:.15rem}
       .card .thumb .flagbg{position:absolute;right:.5rem;bottom:.4rem;font-size:.95rem;opacity:.85}
-      .card .favbtn{position:absolute;top:.45rem;right:.5rem;z-index:4;width:30px;height:30px;border-radius:50%;background:rgba(12,11,9,.55);display:grid;place-items:center;color:#fff;cursor:pointer;opacity:0;transition:opacity .18s,color .18s,background .18s}
-      .card:hover .favbtn,.card:focus-visible .favbtn,.card .favbtn.on{opacity:1}
-      .card .favbtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
-      .card .favbtn.on{color:#FFC24B;background:rgba(12,11,9,.75)}
-      .card .favbtn.on svg{fill:currentColor}
-      @media(pointer:coarse){.card .favbtn{opacity:1;background:rgba(12,11,9,.45)}.card .favbtn.on{background:rgba(12,11,9,.75)}}
-      .prof-av{display:inline-grid;place-items:center;border-radius:50%;color:#fff;font-weight:700;font-family:var(--disp);flex:none;line-height:1}
-      .prof-chip{display:inline-flex;align-items:center;gap:.5rem;padding:.38rem .85rem .38rem .42rem;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--txt);font-family:var(--body);font-size:.92rem;font-weight:600;cursor:pointer}
-      .prof-chip.on{border-color:var(--ember);box-shadow:0 0 0 1px var(--ember)}
-      .prof-chip svg{width:15px;height:15px}
-      .pl-icon.on{color:#FFC24B}
-      .pl-icon.on svg{fill:currentColor}
       .card .badges{position:absolute;top:.5rem;left:.5rem;display:flex;gap:.35rem}
       .card .qwrap{position:absolute;top:.5rem;right:.5rem}
       .card .playfab{position:absolute;inset:0;display:grid;place-items:center;background:rgba(4,5,8,.35);opacity:0;transition:opacity .18s}
@@ -559,6 +547,7 @@
       .pl-icon{width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,.08);display:grid;place-items:center;flex:none;position:relative}
       .pl-icon:hover{background:rgba(255,255,255,.16)}
       .pl-icon.on{color:var(--txt);background:rgba(255,252,248,.14)}
+      .pl-icon.on svg{fill:currentColor}
       .pl-center{position:absolute;inset:0;z-index:2;display:grid;place-items:center;pointer-events:none}
       /* loading state — no spinner ring: logo, a small pulsing play glyph,
          one honest status line and a slim loading line */
@@ -751,7 +740,7 @@
          then crossfades in — compositor-only opacity, so there is never
          a black flash or an empty frame, and the artwork is what shows
          again if the feed genuinely cannot play */
-      .hero-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 700ms ease;pointer-events:none}
+      .hero-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 600ms cubic-bezier(.32,.72,.24,1);pointer-events:none}
       .hero-video.on{opacity:1}
       @media(prefers-reduced-motion:reduce){.hero-video{transition:none}}
       /* the region entry card: one compact premium card —
@@ -873,9 +862,9 @@
            coarse-pointer hit-area rule can never paint a tall pill again */
         .hero-dots{right:.55rem;bottom:.5rem;gap:0}
         .hero-dots button{width:26px;height:26px;min-height:26px;padding:0;background:none;display:grid;place-items:center}
-        .hero-dots button::before{content:"";width:15px;height:4px;border-radius:2px;background:rgba(255,255,255,.32);transition:width 160ms var(--ease-out),background 160ms var(--ease-out)}
+        .hero-dots button::before{content:"";width:15px;height:4px;border-radius:2px;background:rgba(255,255,255,.32);transition:background 160ms var(--ease-out)}
         .hero-dots button.on{background:none}
-        .hero-dots button.on::before{width:22px;background:var(--txt)}
+        .hero-dots button.on::before{background:var(--txt)}
 
         /* ---- utility bar: one slim row under the hero ---- */
         .util{flex-wrap:nowrap;padding:.8rem .8rem 0;gap:.55rem}
@@ -1227,8 +1216,12 @@
       /* dark-by-design islands inside light mode: player + F1 panels
          re-declare the dark text/surface tokens locally */
       :root[data-theme="light"] #player{--line:rgba(255,244,230,.12);--line-strong:rgba(255,244,230,.24);--txt:rgba(255,252,248,.92);--mut:rgba(255,252,248,.62);--dim:rgba(255,252,248,.40);--surface-3:#23201B;--surface-4:#2C2822;--paper:#F5F2ED;--ink:#141210;--ember-text:#FF7A3D}
-      :root[data-theme="light"] #sp-spot>section,:root[data-theme="light"] section[style*="#150d07"]{--line:rgba(255,244,230,.12);--txt:rgba(255,252,248,.92);--mut:rgba(255,252,248,.62);--dim:rgba(255,252,248,.40);--paper:#F5F2ED;--ink:#141210;--ember-text:#FF7A3D}
-      :root[data-theme="light"] #sp-spot .q-badge,:root[data-theme="light"] section[style*="#150d07"] .q-badge{background:rgba(12,11,9,.55);color:rgba(255,252,248,.78)}
+      /* spotlight cards used to be dark islands that needed this token
+         patch in light mode; since v46 they sit on the theme surface
+         (--spot-bg) and read with the theme's own tokens, so no island
+         rule applies to them any more */
+      :root[data-theme="light"] section[style*="#150d07"]{--line:rgba(255,244,230,.12);--txt:rgba(255,252,248,.92);--mut:rgba(255,252,248,.62);--dim:rgba(255,252,248,.40);--paper:#F5F2ED;--ink:#141210;--ember-text:#FF7A3D}
+      :root[data-theme="light"] section[style*="#150d07"] .q-badge{background:rgba(12,11,9,.55);color:rgba(255,252,248,.78)}
       /* light-mode legibility for elements that sit on dark chips/veils */
       :root[data-theme="light"] .avail.live{color:#FFF6EC}
       :root[data-theme="light"] .voice-status{color:var(--txt)}
@@ -1518,8 +1511,7 @@
       :root:not([data-theme="light"]) .hero .btn-ghost:hover{background:rgba(40,35,29,.55)}
       :root[data-theme="light"] .hero .btn-ghost{background:rgba(255,255,255,.55);backdrop-filter:blur(10px) saturate(1.4);-webkit-backdrop-filter:blur(10px) saturate(1.4);border-color:rgba(31,24,14,.13)}
       :root:not([data-theme="light"]) .hero-logo-slot{background:rgba(14,12,10,.45);backdrop-filter:blur(10px) saturate(1.4);-webkit-backdrop-filter:blur(10px) saturate(1.4);border-color:rgba(255,244,230,.15);border-radius:12px}
-      .hero-dots button{transition:width 240ms var(--spring),background-color 200ms var(--ease-out)}
-      @media(min-width:641px){.hero-dots button.on{width:38px}}
+      .hero-dots button{transition:background-color 200ms var(--ease-out)}
       .hero-in>*{animation:heroRise 560ms var(--spring) both}
       .hero-in>*:nth-child(2){animation-delay:45ms}.hero-in>*:nth-child(3){animation-delay:90ms}.hero-in>*:nth-child(4){animation-delay:135ms}.hero-in>*:nth-child(5){animation-delay:180ms}.hero-in>*:nth-child(6){animation-delay:225ms}.hero-in>*:nth-child(7){animation-delay:270ms}
       @keyframes heroRise{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
@@ -1721,7 +1713,7 @@
       .pl-live-ind:active{transform:scale(.96)}
       .foot-links button:active{transform:scale(.96)}
       .menu-item:active{transform:scale(.985)}
-      .hero-dots button{transition:width 240ms var(--spring),background-color 200ms var(--ease-out),transform 300ms var(--spring-pop)}
+      .hero-dots button{transition:background-color 200ms var(--ease-out),transform 300ms var(--spring-pop)}
       .hero-dots button:active{transform:scale(.85)}
       @media(max-width:900px){
         .mobile-nav button{transition:color 160ms var(--ease-out),transform 300ms var(--spring-pop)}
@@ -1952,6 +1944,90 @@
       @media(max-width:340px){
         .app-head .lockup .word{display:block;font-size:1.05rem}
       }
+
+      /* ================================================================
+         v46 — OWNER FIX PASS (Android is the reference platform)
+         1) Card star button: a fixed 35px circle with explicit min/max
+            clamps — the global [role="button"] min-height rules that
+            stretched it into a vertical oval on touch devices can no
+            longer touch it. aspect-ratio 1, flex none, top-right.
+         2) Billboard actions: the category/Sports billboard (#ghero-*)
+            gets the same compact phone pattern as Home — Watch Live
+            flexes, Channel Info / My List become icon buttons — and
+            billboard labels never wrap (nowrap) at any width.
+         3) Spotlight cards sit on a theme surface (--spot-bg): warm
+            charcoal in dark, warm paper in light; their text is
+            var(--txt)/var(--mut) in both — never dark-on-black.
+         4) Billboard scrim strengthened, bottom-weighted, both themes,
+            so title/meta/description stay crisp over bright frames.
+         5) Billboard backdrop always carries the channel's own hue
+            wash (--h) under its artwork — never a black void when a
+            feed is dark or a logo is faint.
+         6) Header menus (profile/bell) become bottom sheets on phones
+            (JS moves them into .pop-veil); the desktop dropdown gains
+            a height cap and its own scroll. Avatar target is 44px.
+         7) Logo tiles: lifted per-channel backing in the dark theme
+            so dark logos read; logos render contain with more room;
+            the hover zoom that cropped square logos is gone.
+         8) Rails glide (snap proximity, animated scroll already) and
+            billboard dots are ONE shape — active is colour only.
+         Motion: everything here animates transform/opacity only, on
+            the spring curve — no width/height keyframes, no delays.
+         ================================================================ */
+      :root{--spot-bg:radial-gradient(ellipse at 85% 120%,rgba(255,244,230,.26),transparent 55%),linear-gradient(120deg,#171310,#0B0A08)}
+      :root[data-theme="light"]{--spot-bg:radial-gradient(ellipse at 85% 120%,rgba(240,100,35,.13),transparent 55%),linear-gradient(120deg,#FFFFFF,#F6F0E3 62%,#EDDFC6)}
+      /* 4) scrim — bottom-weighted, theme-aware */
+      :root:not([data-theme="light"]) .hero-shade{background:linear-gradient(90deg,rgba(7,6,4,.95) 18%,rgba(7,6,4,.60) 50%,rgba(7,6,4,.16) 76%),linear-gradient(0deg,rgba(7,6,4,.96),rgba(7,6,4,.68) 34%,transparent 60%),linear-gradient(180deg,rgba(7,6,4,.42),transparent 26%)}
+      :root[data-theme="light"] .hero-shade{background:linear-gradient(90deg,rgba(252,248,241,.96) 18%,rgba(252,248,241,.64) 50%,rgba(252,248,241,.15) 76%),linear-gradient(0deg,rgba(252,248,241,.97),rgba(252,248,241,.74) 34%,transparent 60%),linear-gradient(180deg,rgba(252,248,241,.48),transparent 26%)}
+      :root:not([data-theme="light"]) .hero-meta,:root:not([data-theme="light"]) .hero-desc{text-shadow:0 1px 12px rgba(0,0,0,.55)}
+      :root[data-theme="light"] .hero h2,:root[data-theme="light"] .hero-meta,:root[data-theme="light"] .hero-desc{text-shadow:0 0 14px rgba(252,248,241,.65)}
+      /* 5) backdrop hue wash under the artwork */
+      :root:not([data-theme="light"]) .hero-bg{background:radial-gradient(ellipse at 78% 18%,hsla(var(--h,220),48%,62%,.16),transparent 55%),linear-gradient(120deg,hsl(var(--h,220) 32% 17%),hsl(calc(var(--h,220) + 40) 34% 10%) 55%,#0C0B09 88%)}
+      :root[data-theme="light"] .hero-bg{background:radial-gradient(ellipse at 78% 18%,hsla(var(--h,220),70%,55%,.15),transparent 55%),linear-gradient(120deg,hsl(var(--h,220) 55% 93%),hsl(calc(var(--h,220) + 40) 48% 87%) 55%,#EFE5D0 88%)}
+      .hero-art img{opacity:.58}
+      /* 2) billboard actions */
+      .hero-btns .btn{white-space:nowrap}
+      @media(max-width:900px){
+        .hero-btns #ghero-play{flex:1 1 auto;justify-content:center;min-height:2.8rem}
+        .hero-btns #ghero-info,.hero-btns #ghero-list{flex:none;width:2.8rem;height:2.8rem;min-height:2.8rem;padding:0;justify-content:center;font-size:0;gap:0;border-radius:12px}
+        .hero-btns #ghero-info .ic,.hero-btns #ghero-list .ic{width:20px;height:20px}
+      }
+      /* 1) card star button */
+      .card .starbtn{position:absolute;top:.45rem;right:.5rem;z-index:4;width:35px;height:35px;min-width:35px;min-height:35px;max-width:35px;max-height:35px;aspect-ratio:1/1;flex:none;border-radius:50%;background:rgba(12,11,9,.55);display:grid;place-items:center;color:#FFF6EC;cursor:pointer;opacity:0;transition:opacity 160ms var(--ease-out),background-color 160ms var(--ease-out),color 160ms var(--ease-out),transform 130ms var(--spring)}
+      .card:hover .starbtn,.card:focus-visible .starbtn,.card .starbtn.on{opacity:1}
+      @media(pointer:coarse){.card .starbtn{opacity:1;background:rgba(12,11,9,.5)}}
+      .card .starbtn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+      .card .starbtn.on{color:#FFC24B;background:rgba(12,11,9,.78)}
+      .card .starbtn.on svg{fill:currentColor}
+      .card .starbtn:active{transform:scale(.9)}
+      /* 7) logo tiles */
+      :root:not([data-theme="light"]) .card .thumb{background:linear-gradient(155deg,hsl(var(--h,220) 36% 27%),hsl(calc(var(--h,220) + 42) 40% 16%) 82%)}
+      :root:not([data-theme="light"]) .sugg-thumb{background:linear-gradient(155deg,hsl(var(--h,220) 36% 27%),hsl(calc(var(--h,220) + 42) 40% 16%) 82%)}
+      .card .thumb img.logo{max-width:80%;max-height:68%;filter:drop-shadow(0 3px 10px rgba(0,0,0,.4))}
+      .card:hover .thumb img.logo{transform:none}
+      /* 8) rails + dots — rotation dots are ONE shape in both states:
+         the active dot is told apart by colour only. Both states are
+         pinned to the same width here — the button itself and the
+         phone ::before dash — and the rules that once stretched the
+         active dot (the 38px desktop bar, the 22px phone dash, and
+         the width transitions that animated between states) are
+         removed from the cascade, so nothing can elongate it again. */
+      .rail{scroll-snap-type:x proximity}
+      .hero-dots button,.hero-dots button.on{width:26px}
+      @media(max-width:900px){.hero-dots button::before,.hero-dots button.on::before{width:15px}}
+      /* 6) header menus: capped dropdown on desktop, bottom sheet on phones */
+      .menu-pop{max-height:min(86dvh,640px);overflow-y:auto;overscroll-behavior:contain}
+      .pop-veil{position:fixed;inset:0;z-index:170;background:rgba(6,5,4,.55);display:flex;align-items:flex-end;justify-content:center;animation:fadein 160ms var(--ease-out)}
+      .pop-veil .menu-pop{position:relative;top:auto;right:auto;width:100%;max-width:560px;max-height:86dvh;border-radius:20px 20px 0 0;border-bottom:0;padding:.55rem .55rem calc(.7rem + env(safe-area-inset-bottom));animation:sheetup 300ms var(--spring);transform-origin:bottom center;box-shadow:var(--glass-hi),0 -18px 44px rgba(0,0,0,.35)}
+      .pop-veil .menu-pop::before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:var(--line-strong);margin:2px auto 8px}
+      .pop-veil .menu-pop.closing{animation:sheetOut .18s var(--ease-in) both}
+      @keyframes sheetOut{from{opacity:1;transform:none}to{opacity:0;transform:translateY(18px)}}
+      @media(max-width:900px){#btn-avatar{width:44px;height:44px;min-width:44px;min-height:44px}}
+      /* player: Back stays clickable even while the chrome is hidden */
+      #player.hide-ui .pl-back{pointer-events:auto}
+      /* voice panel: the stop control rides above the panel glass */
+      .voice-slot.on{overflow:visible}
+      .voice-stop{position:relative;z-index:2}
     </style>
   </head>
   <body>
@@ -2306,7 +2382,10 @@
           const n=regionNames.of(String(cc).toUpperCase());if(n&&n!==String(cc).toUpperCase())return n}catch(e){}
         return cc}
       function countryFlag(cc){const c=DB.countries[cc];return c?c.f:''}
-      function langName(code){return DB.languages[code]||code}
+      /* a channel's lang field can carry a comma-joined list
+         ("hin,eng,tam,…") — user-visible text always shows the FIRST
+         language's full name, never the raw codes */
+      function langName(code){if(!code)return '';const first=String(code).split(',')[0].trim();return DB.languages[first]||first}
       function chStatus(ch){
         if(RT.unavailable.has(ch.id))return 'TEMPORARILY_UNAVAILABLE';
         const urls=[ch.url].concat(ch.alts);
@@ -2606,7 +2685,7 @@
         /* header discipline: transparent at the top of the page, a
            solid bar once the page moves — state flips only, rAF-gated */
         if(headTick)return;headTick=true;
-        requestAnimationFrame(()=>{headTick=false;const hd=document.querySelector('.app-head');if(hd)hd.classList.toggle('scrolled',window.scrollY>16)});
+        requestAnimationFrame(()=>{headTick=false;const hd=document.querySelector('.app-head');if(hd)hd.classList.toggle('scrolled',window.scrollY>4)});
       },{passive:true});
       function saveSettings(){LS.set('settings',RT.settings)}
       function acctKey(){return RT.user?RT.user.email:'guest'}
@@ -2626,179 +2705,47 @@
           if(u.pass!==await sha256(pass+'::streamix'))throw new Error('Incorrect password for this device account.');
           return Accounts.start(email);
         },
-        start(email){const u=Accounts.all()[email];RT.user={email,name:u.name};LS.set('session',email);Reco.invalidate();Profiles.migrate();return RT.user},
+        start(email){const u=Accounts.all()[email];RT.user={email,name:u.name};LS.set('session',email);Reco.invalidate();return RT.user},
         restore(){const em=LS.get('session','');if(em&&Accounts.all()[em]){RT.user={email:em,name:Accounts.all()[em].name}}},
-        signout(){RT.user=null;LS.del('session');Reco.invalidate();Profiles.migrate()}
+        signout(){RT.user=null;LS.del('session');Reco.invalidate()}
       };
       /* My List — per account, on-device */
       const MyList={
-        key(){return 'list_'+scopeKey()},
+        key(){return 'list_'+acctKey()},
         ids(){return LS.get(MyList.key(),[])},
         has(id){return MyList.ids().includes(id)},
         toggle(id){let l=MyList.ids();const on=l.includes(id);l=on?l.filter(x=>x!==id):[id].concat(l);LS.set(MyList.key(),l);return !on},
         set(ids){LS.set(MyList.key(),ids)}
       };
-      /* ============================== favourites + profiles (Phase A) ==============================
-         Profiles sit on top of the device account: one account (or the
-         guest) holds up to four profiles, and everything personal —
-         My List, favourites, watch history, Continue Watching and the
-         recommendation profile — is scoped to the ACTIVE profile via
-         scopeKey(). Switching profiles re-scopes all of it at once.
-         Data kept before profiles existed lives under the bare account
-         key; Profiles.migrate() moves it into the first profile, once,
-         so nothing a viewer already saved is lost. */
-      function scopeKey(){return acctKey()+'|p:'+Profiles.activeId()}
-      /* Favourites — per profile, on-device, same pattern as My List */
+      /* Favourites — per account, on-device, same pattern as My List */
       const Favs={
-        key(){return 'favs_'+scopeKey()},
+        key(){return 'favs_'+acctKey()},
         ids(){return LS.get(Favs.key(),[])},
         has(id){return Favs.ids().includes(id)},
         toggle(id){let l=Favs.ids();const on=l.includes(id);l=on?l.filter(x=>x!==id):[id].concat(l);LS.set(Favs.key(),l);Reco.invalidate();return !on},
         set(ids){LS.set(Favs.key(),ids)},
         syncUI(id){const on=Favs.has(id);$$('[data-fav]').forEach(el=>{if(el.getAttribute('data-fav')===id){el.classList.toggle('on',on);el.setAttribute('aria-pressed',on?'true':'false')}})}
       };
-      const PROF_HUES=[16,160,205,265,320,45];
-      const Profiles={
-        store(){return LS.get('profiles_v1',{})},
-        save(s){LS.set('profiles_v1',s)},
-        rec(acct){
-          acct=acct||acctKey();const s=Profiles.store();
-          if(!s[acct]||!Array.isArray(s[acct].list)||!s[acct].list.length){
-            const nm=acct==='guest'?'Profile 1':(((Accounts.all()[acct]||{}).name)||'Profile 1');
-            s[acct]={active:'p1',list:[{id:'p1',name:nm,hue:PROF_HUES[0]}]};Profiles.save(s);
-          }
-          if(!s[acct].list.some(p=>p.id===s[acct].active))s[acct].active=s[acct].list[0].id;
-          return s[acct];
-        },
-        list(){return Profiles.rec().list},
-        activeId(){return Profiles.rec().active},
-        active(){const r=Profiles.rec();return r.list.find(p=>p.id===r.active)||r.list[0]},
-        scopeOf(pid){return acctKey()+'|p:'+pid},
-        create(name){
-          const r=Profiles.rec();if(r.list.length>=4)return null;
-          const p={id:'p'+Date.now().toString(36),name:(name||'').trim().slice(0,24)||('Profile '+(r.list.length+1)),hue:PROF_HUES[r.list.length%PROF_HUES.length]};
-          r.list.push(p);const s=Profiles.store();s[acctKey()]=r;Profiles.save(s);return p;
-        },
-        rename(id,name){
-          const r=Profiles.rec();const p=r.list.find(x=>x.id===id);if(!p||!(name||'').trim())return false;
-          p.name=name.trim().slice(0,24);const s=Profiles.store();s[acctKey()]=r;Profiles.save(s);return true;
-        },
-        async remove(id){
-          const r=Profiles.rec();if(r.list.length<=1)return false;
-          const sc=Profiles.scopeOf(id);
-          LS.del('list_'+sc);LS.del('favs_'+sc);
-          try{
-            const hist=await IDB.all('history');for(const h of hist)if(h.acct===sc)await IDB.del('history',h.key);
-            const ints=await IDB.all('interactions');for(const i of ints)if(i.acct===sc)await IDB.del('interactions',i.key);
-          }catch(e){}
-          r.list=r.list.filter(x=>x.id!==id);if(r.active===id)r.active=r.list[0].id;
-          const s=Profiles.store();s[acctKey()]=r;Profiles.save(s);Reco.invalidate();return true;
-        },
-        switchTo(id){
-          const r=Profiles.rec();if(!r.list.some(p=>p.id===id)||r.active===id)return false;
-          r.active=id;const s=Profiles.store();s[acctKey()]=r;Profiles.save(s);
-          Reco.invalidate();refreshScopeUI();return true;
-        },
-        async migrate(){
-          const acct=acctKey();Profiles.rec(acct);
-          const flag='prof_migrated_'+acct;if(LS.get(flag,false))return;
-          const sc=acct+'|p:p1';
-          const legacyList=LS.get('list_'+acct,null);
-          if(Array.isArray(legacyList)&&legacyList.length&&!LS.get('list_'+sc,null))LS.set('list_'+sc,legacyList);
-          try{
-            const hist=await IDB.all('history');
-            for(const h of hist)if(h.acct===acct){await IDB.put('history',Object.assign({},h,{acct:sc,key:sc+'|'+h.channelId}));await IDB.del('history',h.key)}
-            const ints=await IDB.all('interactions');
-            for(const i of ints)if(i.acct===acct){await IDB.put('interactions',Object.assign({},i,{acct:sc,key:sc+'|'+i.channelId}));await IDB.del('interactions',i.key)}
-          }catch(e){}
-          LS.set(flag,true);Reco.invalidate();
-        },
-        avatarHTML(p,px){
-          px=px||30;const init=esc(String(p&&p.name||'P').trim().charAt(0).toUpperCase()||'P');
-          return '<span class="prof-av" style="width:'+px+'px;height:'+px+'px;font-size:'+Math.max(11,Math.round(px*0.44))+'px;background:hsl('+(p?p.hue:16)+' 52% 34%)">'+init+'</span>';
-        }
-      };
-      function refreshScopeUI(){
-        if(RT.view==='landing'||Player.isOpen())return;
-        const r=Router.cur;
-        if(r&&r!=='/')Router.apply(r);else showHome();
-      }
-      const ProfileUI={
-        edit(p,onDone){
-          const wrap=document.createElement('div');wrap.className='veil';
-          wrap.innerHTML='<div class="sheet" style="max-width:440px"><div class="sheet-head"><div><h3>'+(p?'Rename profile':'New profile')+'</h3><p>Profiles live on this device, under this account. Each one keeps its own My List, favourites and watch history.</p></div><button class="icon-btn x-btn" id="pu-x" aria-label="Close">'+ic('x')+'</button></div>'
-            +'<div class="sheet-body"><div class="form-err hidden" id="pu-err"></div><div class="field"><label for="pu-name">Profile name</label><input id="pu-name" type="text" maxlength="24" placeholder="e.g. Family" value="'+(p?esc(p.name):'')+'"></div>'
-            +'<button class="btn btn-acc" id="pu-go" style="width:100%;justify-content:center">'+(p?'Save Name':'Create Profile')+'</button></div></div>';
-          oroot.appendChild(wrap);
-          const close=()=>wrap.remove();
-          $('#pu-x',wrap).onclick=close;
-          wrap.addEventListener('click',e=>{if(e.target===wrap)close()});
-          const inp=$('#pu-name',wrap);setTimeout(()=>{try{inp.focus();inp.select()}catch(e){}},60);
-          $('#pu-go',wrap).onclick=()=>{
-            const name=inp.value.trim();const err=$('#pu-err',wrap);
-            if(name.length<1){err.textContent='Please enter a name.';err.classList.remove('hidden');return}
-            if(p){Profiles.rename(p.id,name);toast('Profile renamed.')}
-            else{const np=Profiles.create(name);if(!np){err.textContent='This account already has four profiles.';err.classList.remove('hidden');return}Profiles.switchTo(np.id);toast('You are now watching as '+np.name+'.')}
-            close();if(onDone)onDone();
-          };
-        }
-      };
-      /* favourite toggles live inside cards, sheets and the player; one
-         capture-phase handler serves them all, so a star tap never also
-         opens the channel underneath it */
-      document.addEventListener('click',e=>{
-        const fb=e.target&&e.target.closest?e.target.closest('[data-fav]'):null;if(!fb)return;
-        e.preventDefault();e.stopPropagation();
-        const id=fb.getAttribute('data-fav');if(!id)return;
-        const on=Favs.toggle(id);Favs.syncUI(id);
-        toast(on?'Added to Favourites.':'Removed from Favourites.','star');
-        if(Router.cur==='/favourites'&&!Player.isOpen())showFavourites();
-      },true);
-      /* ---------- intent preloading (fast start) ----------
-         Hovering, focusing or pressing a channel card warms the
-         connection to that channel's stream host (DNS + TLS) and
-         quietly requests its playlist, so pressing play starts from a
-         warm connection instead of a cold one. The billboard's next
-         slide is already fully pre-warmed by the preview engine.
-         Everything here is best-effort and silent. */
-      const IntentWarm={hosts:new Set(),lists:new Set(),
-        warm(ch){
-          if(!ch)return;const src=(ch.streams&&ch.streams[0])||ch.url;if(!src)return;
-          try{
-            const u=new URL(src,location.href);
-            if(!IntentWarm.hosts.has(u.origin)){
-              IntentWarm.hosts.add(u.origin);
-              const pc=document.createElement('link');pc.rel='preconnect';pc.href=u.origin;pc.crossOrigin='anonymous';document.head.appendChild(pc);
-              const dp=document.createElement('link');dp.rel='dns-prefetch';dp.href=u.origin;document.head.appendChild(dp);
-            }
-            if(!IntentWarm.lists.has(src)){
-              IntentWarm.lists.add(src);
-              try{fetch(src,{mode:'cors',credentials:'omit'}).then(r=>{if(r&&r.body){try{r.body.cancel()}catch(e){}}}).catch(()=>{})}catch(e){}
-            }
-          }catch(e){}
-        }};
-      ['pointerover','pointerdown'].forEach(ev=>document.addEventListener(ev,e=>{const el=e.target&&e.target.closest?e.target.closest('[data-play]'):null;if(el&&typeof DB!=='undefined'&&DB.byId)IntentWarm.warm(DB.byId[el.getAttribute('data-play')])},{passive:true}));
-      document.addEventListener('focusin',e=>{const el=e.target&&e.target.closest?e.target.closest('[data-play]'):null;if(el&&typeof DB!=='undefined'&&DB.byId)IntentWarm.warm(DB.byId[el.getAttribute('data-play')])});
       /* ============================== personalisation engine (on-device only) ==============================
          Weighted preference learning: duration .35, repeats .25, recency .20, favourites .15, interactions .05.
          Recommendation score: category .30, subcategory .25, language .10, country .10, recency .15, interaction .10.
          Nothing here is transmitted anywhere; it reads/writes IndexedDB on this device only. */
       const Reco={
         cache:null, cacheAt:0,
-        invalidate(){Reco.cache=null;Reco.cacheAt=0;IDB.del('reco','profile|'+scopeKey())},
-        async history(){const all=await IDB.all('history');return all.filter(h=>h.acct===scopeKey())},
-        async interactions(){const all=await IDB.all('interactions');return all.filter(h=>h.acct===scopeKey())},
+        invalidate(){Reco.cache=null;Reco.cacheAt=0;IDB.del('reco','profile|'+acctKey())},
+        async history(){const all=await IDB.all('history');return all.filter(h=>h.acct===acctKey())},
+        async interactions(){const all=await IDB.all('interactions');return all.filter(h=>h.acct===acctKey())},
         async recordWatch(ch,secs,startedAt){
           if(!RT.settings.personalisation)return;
-          const key=scopeKey()+'|'+ch.id;const prev=await IDB.get('history',key);
-          const rec=prev||{key,acct:scopeKey(),channelId:ch.id,name:ch.name,cat:ch.cat,subcat:ch.subcat,country:ch.country,lang:ch.lang,logo:ch.logo,totalSecs:0,sessions:0,lastWatched:0,firstWatched:Date.now()};
+          const key=acctKey()+'|'+ch.id;const prev=await IDB.get('history',key);
+          const rec=prev||{key,acct:acctKey(),channelId:ch.id,name:ch.name,cat:ch.cat,subcat:ch.subcat,country:ch.country,lang:ch.lang,logo:ch.logo,totalSecs:0,sessions:0,lastWatched:0,firstWatched:Date.now()};
           rec.totalSecs+=Math.round(secs);rec.sessions+=1;rec.lastWatched=Date.now();rec.lastStart=startedAt||Date.now();
           rec.name=ch.name;rec.cat=ch.cat;rec.subcat=ch.subcat;rec.country=ch.country;rec.lang=ch.lang;rec.logo=ch.logo;
           await IDB.put('history',rec);Reco.invalidate();
         },
         async recordInteraction(ch){
-          const key=scopeKey()+'|'+ch.id;const prev=await IDB.get('interactions',key);
-          await IDB.put('interactions',prev?{key,acct:scopeKey(),channelId:ch.id,count:prev.count+1,lastAt:Date.now()}:{key,acct:scopeKey(),channelId:ch.id,count:1,lastAt:Date.now()});
+          const key=acctKey()+'|'+ch.id;const prev=await IDB.get('interactions',key);
+          await IDB.put('interactions',prev?{key,acct:acctKey(),channelId:ch.id,count:prev.count+1,lastAt:Date.now()}:{key,acct:acctKey(),channelId:ch.id,count:1,lastAt:Date.now()});
         },
         async profile(){
           if(Reco.cache&&Date.now()-Reco.cacheAt<60000)return Reco.cache;
@@ -2875,11 +2822,11 @@
           }).filter(x=>x.s>0.12).sort((x,y)=>y.s-x.s);
           return scored.slice(0,n).map(x=>x.c);
         },
-        async clearHistory(){const all=await IDB.all('history');for(const h of all)if(h.acct===scopeKey())await IDB.del('history',h.key);Reco.invalidate()},
-        async resetProfile(){await Reco.clearHistory();const all=await IDB.all('interactions');for(const i of all)if(i.acct===scopeKey())await IDB.del('interactions',i.key);Reco.invalidate()},
+        async clearHistory(){const all=await IDB.all('history');for(const h of all)if(h.acct===acctKey())await IDB.del('history',h.key);Reco.invalidate()},
+        async resetProfile(){await Reco.clearHistory();const all=await IDB.all('interactions');for(const i of all)if(i.acct===acctKey())await IDB.del('interactions',i.key);Reco.invalidate()},
         async exportData(){
           const data={exportedAt:new Date().toISOString(),account:RT.user?{name:RT.user.name,email:RT.user.email}:'guest',
-            myList:MyList.ids(),favourites:Favs.ids(),profile:Profiles.active().name,history:await Reco.history(),interactions:await Reco.interactions(),settings:RT.settings,region:RT.region};
+            myList:MyList.ids(),favourites:Favs.ids(),history:await Reco.history(),interactions:await Reco.interactions(),settings:RT.settings,region:RT.region};
           const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
           const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='streamix-my-data.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
         },
@@ -2965,8 +2912,8 @@
         return '<button class="card '+(opts.variant||'')+'" data-play="'+esc(ch.id)+'" aria-label="Watch '+esc(ch.name)+'">'
           +'<span style="display:block;position:relative">'+logoTile(ch)+badges(ch)
           +'<span class="playfab"><span><svg viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg></span></span>'
-          +'<span class="favbtn'+(Favs.has(ch.id)?' on':'')+'" data-fav="'+esc(ch.id)+'" role="button" aria-pressed="'+(Favs.has(ch.id)?'true':'false')+'" aria-label="Favourite '+esc(ch.name)+'">'+ic('star','sm')+'</span>'
-          +'<span class="flagbg">'+esc(countryFlag(ch.country))+'</span></span>'
+          +'<span class="starbtn'+(Favs.has(ch.id)?' on':'')+'" data-fav="'+esc(ch.id)+'" role="button" aria-pressed="'+(Favs.has(ch.id)?'true':'false')+'" aria-label="Favourite '+esc(ch.name)+'">'+ic('star','sm')+'</span></span>'
+          +'<span class="flagbg">'+esc(countryFlag(ch.country))+'</span>'
           +'<span class="cname">'+esc(ch.name)+'</span>'
           +'<span class="cmeta" style="display:block">'+esc(meta)+'</span>'
           +(opts.reason?'<span class="creason" style="display:block">'+esc(opts.reason)+'</span>':'')
@@ -3002,6 +2949,21 @@
         $$('[data-rail]',scope).forEach(el=>{el.addEventListener('click',()=>{const sec=$('#row-'+el.getAttribute('data-row'));const rail=sec&&sec.querySelector('.rail');if(rail)rail.scrollBy({left:(+el.getAttribute('data-rail'))*rail.clientWidth*0.82,behavior:'smooth'})})});
         hydrateOnNow(scope);
       }
+      /* favourite toggles live inside cards, sheets and the player; one
+         capture-phase handler serves them all — it fires before the
+         card's own play handler and swallows the tap, so a star tap
+         never also opens the channel underneath it. The card star is a
+         span (a real <button> cannot nest inside the card's <button>);
+         its size is clamped in CSS (.starbtn) so the global
+         touch-target min-heights can never stretch it. */
+      document.addEventListener('click',e=>{
+        const fb=e.target&&e.target.closest?e.target.closest('[data-fav]'):null;if(!fb)return;
+        e.preventDefault();e.stopPropagation();
+        const id=fb.getAttribute('data-fav');if(!id)return;
+        const on=Favs.toggle(id);Favs.syncUI(id);
+        toast(on?'Added to Favourites.':'Removed from Favourites.','star');
+        if(Router.cur==='/favourites'&&!Player.isOpen())showFavourites();
+      },true);
       /* "On now" bars: filled ONLY from a channel's real published guide
          (the EPG cache) — a channel with no guide, or no current programme,
          simply never gets a bar. Nothing is estimated or invented. */
@@ -3100,38 +3062,63 @@
         bindDeskNote();
         $('#logo-home').onclick=()=>showHome();
         $('#btn-search').onclick=()=>Search.open();
-        $('#btn-voice').onclick=()=>Search.open(true);
+        $('#btn-voice').onclick=()=>Search.open();
         $('#btn-bell').onclick=e=>{e.stopPropagation();toggleBell()};
         $('#btn-avatar').onclick=e=>{e.stopPropagation();toggleAvatar()};
         $$('[data-page]').forEach(b=>b.onclick=()=>Pages.open(b.getAttribute('data-page')));
-        document.addEventListener('click',()=>{const bp=$('#bell-pop');if(bp)bp.innerHTML='';const ap=$('#avatar-pop');if(ap&&ap.innerHTML)closePop(ap,true)});
-        document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const bp=$('#bell-pop');if(bp)bp.innerHTML='';const ap=$('#avatar-pop');if(ap&&ap.innerHTML)closePop(ap,true)});
+        document.addEventListener('click',()=>{const bp=$('#bell-pop');if(bp){if(popIsOpen(bp))closePop(bp,false);else bp.innerHTML=''}const ap=$('#avatar-pop');if(ap&&popIsOpen(ap))closePop(ap,true)});
+        document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const bp=$('#bell-pop');if(bp){if(popIsOpen(bp))closePop(bp,false);else bp.innerHTML=''}const ap=$('#avatar-pop');if(ap&&popIsOpen(ap))closePop(ap,true)});
         updateSpeedChips();
-        const hd0=$('.app-head');if(hd0)hd0.classList.toggle('scrolled',window.scrollY>16);
+        const hd0=$('.app-head');if(hd0)hd0.classList.toggle('scrolled',window.scrollY>4);
       }
       /* Animated close for the header dropdowns: the panel springs back
          toward the avatar (~180ms, no stagger) before it leaves the DOM.
          Reduced motion and non-animated calls clear instantly. */
+      /* ---------- header menus: dropdown on desktop, bottom sheet on
+         phones. On phone widths the menu node moves into a body-level
+         veil (.pop-veil) — a fixed sheet cannot live inside the header,
+         whose backdrop-filter would make it the sheet's containing
+         block and pin it under the header instead of the screen. All
+         open/close logic goes through popMenu()/popIsOpen() so it works
+         in both homes. ---------- */
+      function popMenu(pop){if(!pop)return null;return pop.querySelector('.menu-pop')||document.querySelector('#pop-veil .menu-pop[data-owner="'+pop.id+'"]')}
+      function popIsOpen(pop){return !!popMenu(pop)}
+      function popVeil(){
+        let v=document.getElementById('pop-veil');if(v)return v;
+        v=document.createElement('div');v.id='pop-veil';v.className='pop-veil';document.body.appendChild(v);
+        v.addEventListener('click',e=>{if(e.target!==v)return;const ap=$('#avatar-pop');if(ap&&popIsOpen(ap)){closePop(ap,true);return}const bp=$('#bell-pop');if(bp&&popIsOpen(bp))closePop(bp,false)});
+        return v;
+      }
+      function sheetify(pop){
+        if(!window.matchMedia('(max-width:900px)').matches)return;
+        const m=pop.querySelector('.menu-pop');if(!m)return;
+        m.dataset.owner=pop.id;m.style.width='';popVeil().appendChild(m);
+      }
+      /* taps inside the menu are the menu's own business (items, theme
+         picks) — they must never bubble into the document-level closer */
+      function guardMenu(pop){const m=pop.querySelector('.menu-pop');if(m)m.addEventListener('click',e=>e.stopPropagation())}
       function closePop(pop,anim){
         if(!pop)return;
         if(pop.id==='avatar-pop'){const ab=$('#btn-avatar');if(ab)ab.classList.remove('open')}
-        const m=pop.querySelector('.menu-pop');
-        if(!m){pop.innerHTML='';return}
-        if(!anim||window.matchMedia('(prefers-reduced-motion: reduce)').matches){pop.innerHTML='';return}
+        const m=popMenu(pop);
+        const finish=()=>{if(m&&m.parentNode)m.remove();pop.innerHTML='';const v=document.getElementById('pop-veil');if(v&&!v.querySelector('.menu-pop'))v.remove()};
+        if(!m){finish();return}
+        if(!anim||window.matchMedia('(prefers-reduced-motion: reduce)').matches){finish();return}
         if(m.classList.contains('closing'))return;
         m.classList.add('closing');
         clearTimeout(pop._ct);
-        pop._ct=setTimeout(()=>{if(pop.querySelector('.menu-pop.closing'))pop.innerHTML=''},195);
+        pop._ct=setTimeout(finish,195);
       }
       function toggleBell(){
         const pop=$('#bell-pop');const ap=$('#avatar-pop');if(ap)closePop(ap,true);
-        if(pop.innerHTML){pop.innerHTML='';return}
+        if(popIsOpen(pop)){closePop(pop,false);return}
         const st=DB.stats||{};
         pop.innerHTML='<div class="menu-pop" style="width:300px"><div style="padding:.7rem .6rem">'
           +'<div class="mp-name" style="font-weight:600;margin-bottom:.5rem">What\'s new</div>'
           +'<div class="menu-item" style="cursor:default">'+ic('zap')+'<span><b>'+(st.totalChannels||0).toLocaleString('en-IN')+' channels</b> from '+API.countries().length+' countries — all free to watch.</span></div>'
           +'<div class="menu-item" style="cursor:default">'+ic('globe')+'<span>News, sports, movies, music and kids — live from broadcasters around the world.</span></div>'
           +'</div></div>';
+        guardMenu(pop);sheetify(pop);
       }
       /* Appearance group inside the profile menu: all three theme choices,
          the stored one checked, Auto annotated with the resolved system theme */
@@ -3142,51 +3129,47 @@
           +opt('light','sun','Light','')
           +opt('auto','monitor','Auto','System · '+(themeCur==='light'?'Light':'Dark'));
       }
-      function profilesGroupHTML(){
-        const list=Profiles.list();const act=Profiles.activeId();
-        return '<div class="mi-group">Profiles</div>'
-          +list.map(p=>'<button class="menu-item" data-prof="'+esc(p.id)+'" role="menuitemradio" aria-checked="'+(p.id===act)+'">'+Profiles.avatarHTML(p,26)+esc(p.name)+(p.id===act?'<span class="mi-check">'+ic('check','sm')+'</span>':'')+'</button>').join('')
-          +'<button class="menu-item" data-act="profiles">'+ic('sliders')+'Manage Profiles</button>';
-      }
       function toggleAvatar(){
-        const pop=$('#avatar-pop');const bp=$('#bell-pop');if(bp)bp.innerHTML='';
-        if(pop.innerHTML){const m=pop.querySelector('.menu-pop');if(m&&m.classList.contains('closing')){clearTimeout(pop._ct);pop.innerHTML=''}else{closePop(pop,true);return}}
+        const pop=$('#avatar-pop');const bp=$('#bell-pop');if(bp){if(popIsOpen(bp))closePop(bp,false);else bp.innerHTML=''}
+        if(popIsOpen(pop)){const m=popMenu(pop);if(m&&m.classList.contains('closing')){clearTimeout(pop._ct);if(m.parentNode)m.remove();pop.innerHTML='';const v=document.getElementById('pop-veil');if(v&&!v.querySelector('.menu-pop'))v.remove()}else{closePop(pop,true);return}}
         const u=RT.user;
         pop.innerHTML='<div class="menu-pop">'
           +(u?'<div class="mp-head"><span class="avatar-btn">'+esc(initials(u.name))+'</span><span><span class="mp-name">'+esc(u.name)+'</span><br><span class="mp-sub">View profile</span></span></div>'
               +'<button class="menu-item lead" data-act="profile">'+ic('user')+'View profile</button>'
-              +'<button class="menu-item" data-act="favs">'+ic('star')+'Favourites</button>'
               +'<button class="menu-item" data-act="list">'+ic('plus')+'My List</button>'
+              +'<button class="menu-item" data-act="favs">'+ic('star')+'Favourites</button>'
               +'<button class="menu-item" data-act="history">'+ic('clock')+'Watch History</button>'
               +'<button class="menu-item" data-act="settings">'+ic('sliders')+'Settings</button>'
               +'<button class="menu-item" data-act="install">'+ic('download')+'Install App</button>'
-              +profilesGroupHTML()
               +appearanceGroupHTML()
               +'<button class="menu-item" data-act="signout">'+ic('logout')+'Sign Out</button>'
             :'<div class="mp-head"><span class="avatar-btn">G</span><span><span class="mp-name">Guest</span><br><span class="mp-sub">Browsing as guest</span></span></div>'
               +'<button class="menu-item lead" data-act="signin">'+ic('user')+'Sign In</button>'
-              +'<button class="menu-item" data-act="favs">'+ic('star')+'Favourites</button>'
               +'<button class="menu-item" data-act="list">'+ic('plus')+'My List</button>'
+              +'<button class="menu-item" data-act="favs">'+ic('star')+'Favourites</button>'
               +'<button class="menu-item" data-act="history">'+ic('clock')+'Watch History</button>'
               +'<button class="menu-item" data-act="settings">'+ic('sliders')+'Settings</button>'
               +'<button class="menu-item" data-act="install">'+ic('download')+'Install App</button>'
-              +profilesGroupHTML()
               +appearanceGroupHTML())
           +'</div>';
         const ab=$('#btn-avatar');if(ab)ab.classList.add('open');
-        $$('#avatar-pop [data-act]').forEach(b=>b.onclick=()=>{const a=b.getAttribute('data-act');closePop(pop,true);
+        guardMenu(pop);
+        $$('#avatar-pop [data-act]').forEach(b=>b.onclick=e=>{e.stopPropagation();const a=b.getAttribute('data-act');closePop(pop,false);
           if(a==='signout'){Accounts.signout();toast('Signed out. See you soon.');refreshAvatar();showHome()}
           else if(a==='signin')Auth.open('signin');
           else if(a==='list')showMyList();
           else if(a==='favs')showFavourites();
-          else if(a==='profiles')Pages.open('settings');
           else if(a==='history')showHistory();
           else if(a==='settings')Pages.open('settings');
           else if(a==='install')promptInstall();
           else if(a==='profile')Pages.open('profile');
         });
-        $$('#avatar-pop [data-theme-pick]').forEach(b=>b.onclick=()=>{applyTheme(b.getAttribute('data-theme-pick'));closePop(pop,true);toggleAvatar()});
-        $$('#avatar-pop [data-prof]').forEach(b=>b.onclick=()=>{const id=b.getAttribute('data-prof');closePop(pop,true);if(Profiles.switchTo(id))toast('You are now watching as '+Profiles.active().name+'.')});
+        /* the reopen is deferred two frames: when the resolved theme
+           actually changes, applyTheme performs the swap inside a view
+           transition, so a synchronous reopen would read the stale
+           preference and check the wrong theme */
+        $$('#avatar-pop [data-theme-pick]').forEach(b=>b.onclick=e=>{e.stopPropagation();applyTheme(b.getAttribute('data-theme-pick'));closePop(pop,true);requestAnimationFrame(()=>requestAnimationFrame(()=>toggleAvatar()))});
+        sheetify(pop);
       }
       function refreshAvatar(){const b=$('#btn-avatar');if(b)b.textContent=RT.user?initials(RT.user.name):'G'}
       /* ---------- nav selection indicator (shared desktop + Android) ----------
@@ -3240,7 +3223,6 @@
         if(deepLinkId())SXNav.watchPending=true; /* the boot deep link is consumed below, after the first view renders */
         await loadCatalogue();
         Accounts.restore();
-        Profiles.migrate();
         if(LS.get('region_set',false)){
           /* the viewer's own pick — kept exactly, never overridden */
           RT.region=LS.get('region','');
@@ -3604,7 +3586,7 @@
         if(!RT.heroList.length){BillboardPreview.stop();return}
         RT.heroVideo=null;
         const ch=RT.heroList[RT.heroIdx];if(!ch)return;
-        slot.innerHTML='<section class="hero"><div class="hero-media" id="hero-media"><div class="hero-bg" aria-hidden="true"></div>'
+        slot.innerHTML='<section class="hero" style="--h:'+hueOf(ch.id||ch.name)+'"><div class="hero-media" id="hero-media"><div class="hero-bg" aria-hidden="true"></div>'
           +(ch.logo?'<div class="hero-art" aria-hidden="true"><img id="hero-art-img" src="'+esc(ch.logo)+'" alt="" decoding="async" referrerpolicy="no-referrer"></div>':'')
           +'</div><div class="hero-shade"></div>'
           +'<div class="hero-in">'
@@ -3689,7 +3671,7 @@
       function renderGridHero(){
         const slot=document.getElementById('grid-hero');if(!slot)return;
         const ch=gridHeroList[gridHeroIdx];if(!ch){BillboardPreview.stop();slot.innerHTML='';return}
-        slot.innerHTML='<section class="hero" style="margin:0 0 .4rem;width:100%"><div class="hero-media"><div class="hero-bg" aria-hidden="true"></div>'
+        slot.innerHTML='<section class="hero" style="margin:0 0 .4rem;width:100%;--h:'+hueOf(ch.id||ch.name)+'"><div class="hero-media"><div class="hero-bg" aria-hidden="true"></div>'
           +(ch.logo?'<div class="hero-art" aria-hidden="true"><img id="ghero-art-img" src="'+esc(ch.logo)+'" alt="" decoding="async" referrerpolicy="no-referrer"></div>':'')
           +'</div><div class="hero-shade"></div>'
           +'<div class="hero-in">'
@@ -3764,9 +3746,9 @@
         if(f1spot){
           const ev=f1spot.ev,st=Sports.statusOf(ev),d=new Date(ev.at);
           const f1c=API.channels({subcategory:'Formula 1',pageSize:2}).items;
-          html+='<section class="row-sec"><div style="position:relative;border-radius:18px;overflow:hidden;border:1px solid rgba(255,244,230,.45);background:radial-gradient(ellipse at 85% 120%,rgba(255,244,230,.30),transparent 55%),linear-gradient(120deg,#150d07,#07080c);padding:clamp(1.3rem,3.2vw,2.1rem)">'
+          html+='<section class="row-sec"><div style="position:relative;border-radius:18px;overflow:hidden;border:1px solid var(--line-strong);background:var(--spot-bg);padding:clamp(1.3rem,3.2vw,2.1rem)">'
             +'<div style="display:flex;gap:.5rem;align-items:center;margin-bottom:.55rem;flex-wrap:wrap"><span class="q-badge">FORMULA 1 · ROUND '+ev.round+'</span>'
-            +(st==='LIVE'?'<span class="live-badge">LIVE NOW</span>':f1spot.mode==='today'?'<span class="q-badge" style="color:#B8B0A4;border-color:rgba(255,244,230,.5)">TODAY</span>':'<span class="q-badge" style="color:#B8B0A4;border-color:rgba(255,244,230,.5)">COMING UP</span>')+'</div>'
+            +(st==='LIVE'?'<span class="live-badge">LIVE NOW</span>':f1spot.mode==='today'?'<span class="q-badge" style="color:var(--mut);border-color:var(--line-strong)">TODAY</span>':'<span class="q-badge" style="color:var(--mut);border-color:var(--line-strong)">COMING UP</span>')+'</div>'
             +'<h3 style="font-family:var(--disp);font-size:clamp(1.45rem,3.2vw,2.1rem);font-weight:600;margin:0 0 .45rem">'+esc(ev.title)+'</h3>'
             +'<p style="color:var(--mut);margin:0 0 1.1rem;font-weight:600">'+esc(ev.venue)+', '+esc(ev.country)+' · '+d.toLocaleDateString([], {weekday:'long',day:'numeric',month:'long'})+' · '+fmtClock(d)+' <span style="color:var(--dim)">(your time)</span></p>'
             +'<div style="display:flex;gap:.6rem;flex-wrap:wrap">'
@@ -3775,7 +3757,7 @@
         }else if(spotSport){
           const spotChans=balancedSports(API.channels({subcategory:spotSport,pageSize:24}).items,6);
           if(spotChans.length){
-            html+='<section class="row-sec"><div style="position:relative;border-radius:18px;overflow:hidden;border:1px solid rgba(255,244,230,.45);background:radial-gradient(ellipse at 85% 120%,rgba(255,244,230,.30),transparent 55%),linear-gradient(120deg,#150d07,#07080c);padding:clamp(1.3rem,3.2vw,2.1rem)">'
+            html+='<section class="row-sec"><div style="position:relative;border-radius:18px;overflow:hidden;border:1px solid var(--line-strong);background:var(--spot-bg);padding:clamp(1.3rem,3.2vw,2.1rem)">'
             +'<div style="display:flex;gap:.5rem;align-items:center;margin-bottom:.55rem;flex-wrap:wrap"><span class="q-badge">'+esc(spotSport.toUpperCase())+' · SPOTLIGHT</span><span class="live-badge">LIVE</span></div>'
             +'<h3 style="font-family:var(--disp);font-size:clamp(1.45rem,3.2vw,2.1rem);font-weight:600;margin:0 0 .45rem">'+esc(spotSport)+', live now</h3>'
             +'<p style="color:var(--mut);margin:0 0 1.1rem;font-weight:600">Every sport takes the spotlight in turn — today it\'s '+esc(spotSport)+'. Watch it live, free.</p>'
@@ -3792,9 +3774,9 @@
           recent.forEach(c=>used.add(c.id));
           if(recent.length)html+=rowHTML('cw','Continue Watching','Live channels you watched recently',recent,{variant:'wide',perCard:c=>{const h=hist.find(x=>x.channelId===c.id);return{cw:'Watched '+fmtDur(h.totalSecs)+' · '+timeAgo(h.lastWatched)}}});
         }
-        /* Favourites \u2014 this profile's starred channels, most recent first */
+        /* Favourites — this account's starred channels, most recent first */
         {const favItems=Favs.ids().map(id=>DB.byId[id]).filter(Boolean).filter(c=>!used.has(c.id));favItems.forEach(c=>used.add(c.id));
-        if(favItems.length)html+=rowHTML('favs','Favourites','Starred by '+Profiles.active().name+' on this device',favItems.slice(0,12),{});}
+        if(favItems.length)html+=rowHTML('favs','Favourites',RT.user?('Starred by '+RT.user.name+' on this device'):'Starred on this device',favItems.slice(0,12),{});}
         /* Recommended for You */
         if(RT.settings.personalisation&&prof&&prof.hasHistory){
           const rec=await Reco.recommend(12,used);rec.items.forEach(c=>used.add(c.id));
@@ -4125,7 +4107,7 @@
       async function showFavourites(){
         stopHero();RT.view='grid';setNav('Favourites');
         const ids=Favs.ids();const items=ids.map(id=>DB.byId[id]).filter(Boolean);
-        showGrid({title:'Favourites',sub:Profiles.active().name+'\u2019s starred channels \u00b7 saved on this device',items,nav:'Favourites'});
+        showGrid({title:'Favourites',sub:RT.user?(RT.user.name+'’s starred channels · saved on this device'):'Starred channels · saved on this device',items,nav:'Favourites'});
         if(!items.length){const e=$('#grid-empty');if(e){e.classList.remove('hidden');e.querySelector('p').textContent='Tap the star on any channel and it will wait for you here.'}}
       }
       async function showHistory(){
@@ -4251,7 +4233,10 @@
           $('#voice-stop').onclick=e=>{e.stopPropagation();Search.stopVoice()};
           input.addEventListener('input',()=>{clearTimeout(Search.timer);Search.timer=setTimeout(()=>Search.run(input.value.trim()),130)});
           input.addEventListener('keydown',e=>{if(e.key==='Escape')Search.close()});
-          if(voice)Search.voice();
+          /* listening NEVER auto-starts — not from the header voice
+             button, not from a deep link. It starts only on an explicit
+             tap of the mic in the search bar above (#search-mic), and
+             the whole panel + its Stop pill stop it again. */
         },
         listening:false, rec:null, watchdog:null, hearTimer:null, fitTimer:null, settled:true, userStopped:false, lvlRaf:0, lvlBoost:null,
         /* size the glass panel to its content: measure the natural
@@ -4480,10 +4465,8 @@
             +'<div class="field"><label for="au-pass">Password</label><input id="au-pass" type="password" autocomplete="'+(m==='signin'?'current-password':'new-password')+'" placeholder="••••••••"></div>'
             +'<button class="btn btn-acc" id="au-go" style="width:100%;justify-content:center">'+(m==='signin'?'Sign In':'Create Account')+'</button>'
             +'<p class="form-note">'+(m==='signin'?'New here? <a href="#" id="au-swap" style="color:var(--txt);font-weight:600;text-decoration:underline">Create an account</a>':'Already have one? <a href="#" id="au-swap" style="color:var(--txt);font-weight:600;text-decoration:underline">Sign in</a>')+'<br>Your account, watch history and My List stay on this device and are never sent anywhere.</p>'
-            +'<div class="field" style="margin-top:1rem"><label>Watching as</label><div id="au-profiles" style="display:flex;gap:.5rem;flex-wrap:wrap"></div><p class="form-note" style="margin-top:.45rem">Profiles on this device account \u2014 each keeps its own lists, favourites and history.</p></div>'
             +'</div></div>';
             $('#au-x',wrap).onclick=()=>wrap.remove();
-            {const ap=$('#au-profiles',wrap);if(ap){const fill=()=>{ap.innerHTML=Profiles.list().map(p=>'<button type="button" class="prof-chip'+(p.id===Profiles.activeId()?' on':'')+'" data-auprof="'+esc(p.id)+'">'+Profiles.avatarHTML(p,24)+esc(p.name)+'</button>').join('');$$('#au-profiles [data-auprof]',wrap).forEach(b=>b.onclick=()=>{Profiles.switchTo(b.getAttribute('data-auprof'));fill()})};fill()}}
             $('#au-swap',wrap).onclick=e=>{e.preventDefault();render(m==='signin'?'signup':'signin')};
             $('#au-go',wrap).onclick=async()=>{
               const email=$('#au-email',wrap).value,pass=$('#au-pass',wrap).value;const err=$('#au-err',wrap);
@@ -4539,25 +4522,12 @@
          the billboard preview (always Auto) and the player, only while
          no manual pick is in force. Returns the floor level index it
          set, or -1 when it set none (data saver / no levels). */
-      function applyAutoQuality(hls,lv,ds,fastStart){
+      function applyAutoQuality(hls,lv,ds){
         if(!hls||!lv||!lv.length)return -1;
         if(ds){let cap=0;lv.forEach((l,i)=>{if((l.height||0)<=480)cap=i});try{hls.autoLevelCapping=cap}catch(e){}return -1}
         let start=-1;lv.forEach((l,i)=>{if((l.height||0)===1080&&(start<0||(l.bitrate||0)>(lv[start].bitrate||0)))start=i});
         if(start<0){let best=0;lv.forEach((l,i)=>{if((l.bitrate||0)>(lv[best].bitrate||0))best=i});start=best}
         let floor=0,floorH=-1;lv.forEach((l,i)=>{const h=l.height||0;if(h<=720&&h>=floorH){floorH=h;floor=i}});
-        if(fastStart){
-          /* fast start (Phase A): open on a low rung so the first frame
-             lands quickly, with the ABR floor temporarily at that rung;
-             Player.armRamp raises the floor to the 720p rung once
-             playback is under way, so the flagship rule governs AUTO
-             steady state exactly as before. Manual picks never pass
-             through here and are never touched by the ramp. */
-          let low=-1;lv.forEach((l,i)=>{const h=l.height||0;if(h>0&&h<=480&&(low<0||(l.bitrate||0)>(lv[low].bitrate||0)))low=i});
-          if(low<0){let minH=Infinity;lv.forEach((l,i)=>{const h=l.height||0;if(h>0&&h<minH){minH=h;low=i}})}
-          if(low<0)low=0;
-          try{hls.startLevel=low;hls.minAutoLevel=low}catch(e){}
-          return floor;
-        }
         try{hls.startLevel=start;hls.minAutoLevel=floor}catch(e){}
         return floor;
       }
@@ -4638,6 +4608,16 @@
         video(){return $('#pl-video')},
         bind(el){
           const v=Player.video();const s=Player.s;
+          /* hidden chrome: the FIRST tap anywhere only wakes the UI —
+             it never toggles play or seeks (the video click handler
+             honours s.wokeTap). Back is exempt: it keeps pointer-events
+             under .hide-ui (CSS) and its own click closes as always. */
+          el.addEventListener('pointerdown',e=>{
+            if(!el.classList.contains('hide-ui'))return;
+            Player.showUI();
+            if(e.target.closest&&e.target.closest('#pl-back'))return;
+            s.wokeTap=true;
+          },true);
           $('#pl-back',el).onclick=()=>Player.close();
           $('#pl-play',el).onclick=()=>Player.togglePlay();
           $('#pl-b10',el).onclick=()=>Player.seekBy(-10);
@@ -4667,6 +4647,7 @@
              also fires two clicks, pausing and resuming the stream. */
           let tapTimer=null,suppressClick=false;
           v.addEventListener('click',e=>{
+            if(s.wokeTap){s.wokeTap=false;if(tapTimer){clearTimeout(tapTimer);tapTimer=null}return}
             if(suppressClick){suppressClick=false;if(tapTimer){clearTimeout(tapTimer);tapTimer=null}return}
             if(tapTimer){clearTimeout(tapTimer);tapTimer=null;const r=v.getBoundingClientRect();if(r.width)Player.seekBy((e.clientX-r.left)/r.width<0.5?-10:10);Player.showUI();return}
             if(Player.s&&Player.s.mini)return;
@@ -4776,8 +4757,8 @@
                 s.levels.forEach((l,i)=>{const d=Math.abs((l.height||0)-s.manualQ);if(d<bestD||(d===bestD&&idx>=0&&(l.bitrate||0)>(s.levels[idx].bitrate||0))){bestD=d;idx=i}});
                 if(idx>=0){try{hls.autoLevelCapping=-1;hls.currentLevel=idx}catch(err){}}
               }else{
-                const fl=applyAutoQuality(hls,s.levels,!!RT.settings.dataSaver,true);
-                if(fl>=0){s.qFloor=fl;s.qFloorDropped=false;Player.armRamp(hls)}
+                const fl=applyAutoQuality(hls,s.levels,!!RT.settings.dataSaver);
+                if(fl>=0){s.qFloor=fl;s.qFloorDropped=false}
               }
               Player.syncQualityLabel();v.play().catch(()=>{s.loading=false;Player.setStatus('paused')})});
             hls.on(HlsLib.Events.LEVEL_SWITCHED,(e,data)=>{Player.syncQualityLabel()});
@@ -4826,20 +4807,7 @@
             Player.sourceFailed('The stream stalled and did not recover.');
           },8000);
         },
-        /* fast-start ramp: six seconds into playback the AUTO floor
-           rises to the 720p rung and ABR may climb to the best
-           rendition. Cancelled by any manual quality pick, by the
-           stall ladder's floor drop, and on source change. */
-        armRamp(hls){
-          const s=Player.s;if(!s)return;
-          if(s.rampTimer)clearTimeout(s.rampTimer);
-          s.rampTimer=setTimeout(()=>{
-            s.rampTimer=null;
-            if(Player.s!==s||s.hls!==hls||s.manualQ!=null||s.dead||s.qFloorDropped)return;
-            try{hls.minAutoLevel=s.qFloor}catch(e){}
-          },6000);
-        },
-        destroyHls(){const s=Player.s;if(s&&s.rampTimer){clearTimeout(s.rampTimer);s.rampTimer=null}if(s&&s.hls){try{s.hls.destroy()}catch(e){}s.hls=null}},
+        destroyHls(){const s=Player.s;if(s&&s.hls){try{s.hls.destroy()}catch(e){}s.hls=null}},
         onHlsError(data){
           const s=Player.s;if(!s||!data)return;
           const HlsLib=window.Hls;const v=Player.video();
@@ -4893,14 +4861,14 @@
           const center=$('#pl-center'),load=$('#pl-load'),big=$('#pl-bigplay'),statusEl=$('#pl-load-status'),connT=$('#pl-conn-t'),conn=$('#pl-conn'),liveSlot=$('#pl-live-slot'),playBtn=$('#pl-play');
           if(!center)return;
           if(s.dead&&kind!=='dead'){center.style.display='none';return}
-          if(kind==='live'){center.style.display='none';if(connT)connT.textContent='Live';if(conn){conn.classList.remove('warn');conn.classList.remove('dead')}if(liveSlot)liveSlot.innerHTML='<span class="live-badge">LIVE</span>';if(playBtn)playBtn.innerHTML=ic('pause','lg')}
-          else if(kind==='paused'){center.style.display='grid';if(load)load.style.display='none';if(big)big.classList.remove('hidden');if(connT)connT.textContent='Paused';if(conn)conn.classList.remove('warn');if(playBtn)playBtn.innerHTML=ic('play','lg')}
-          else if(kind==='dead'){center.style.display='none';if(connT)connT.textContent='Not live';if(conn){conn.classList.remove('warn');conn.classList.add('dead')}}
+          if(kind==='live'){center.style.display='none';if(conn)conn.style.display='none';if(liveSlot)liveSlot.innerHTML='';if(playBtn)playBtn.innerHTML=ic('pause','lg')}
+          else if(kind==='paused'){center.style.display='grid';if(load)load.style.display='none';if(big)big.classList.remove('hidden');if(connT)connT.textContent='Paused';if(conn){conn.style.display='';conn.classList.remove('warn')}if(liveSlot)liveSlot.innerHTML='';if(playBtn)playBtn.innerHTML=ic('play','lg')}
+          else if(kind==='dead'){center.style.display='none';if(connT)connT.textContent='Not live';if(conn){conn.style.display='';conn.classList.remove('warn');conn.classList.add('dead')}if(liveSlot)liveSlot.innerHTML=''}
           else{/* loading — connecting or buffering: one status line, kept truthful */
             center.style.display='grid';if(load)load.style.display='flex';if(big)big.classList.add('hidden');
             if(statusEl&&line)statusEl.textContent=line;
             if(connT)connT.textContent=(line&&line.indexOf('Buffering')===0)?'Buffering':'Connecting';
-            if(conn){conn.classList.add('warn');conn.classList.remove('dead')}
+            if(conn){conn.style.display='';conn.classList.add('warn');conn.classList.remove('dead')}
             if(playBtn)playBtn.innerHTML=ic('pause','lg')}
         },
         togglePlay(){const v=Player.video();if(!v)return;Player.flashIcon(v.paused?'play':'pause');if(v.paused)v.play().catch(()=>{});else v.pause()},
@@ -4931,12 +4899,12 @@
            data-saver cap when that is on — for this playback too. */
         setQuality(q){
           const s=Player.s;if(!s||!s.hls)return;const hls=s.hls;
-          if(q<0){s.manualQ=null;if(s.rampTimer){clearTimeout(s.rampTimer);s.rampTimer=null}
+          if(q<0){s.manualQ=null;
             try{hls.autoLevelCapping=-1;hls.minAutoLevel=s.qFloorDropped?0:(s.qFloor|0);
               if(RT.settings.dataSaver&&s.levels.length){let cap=0;s.levels.forEach((l,i)=>{if((l.height||0)<=480)cap=i});hls.autoLevelCapping=cap}
               hls.currentLevel=-1}catch(e){}
             return}
-          const l=s.levels[q];if(!l)return;s.manualQ=l.height||0;if(s.rampTimer){clearTimeout(s.rampTimer);s.rampTimer=null}
+          const l=s.levels[q];if(!l)return;s.manualQ=l.height||0;
           try{hls.autoLevelCapping=-1;hls.currentLevel=q}catch(e){}
         },
         syncQualityLabel(){const s=Player.s;const btn=$('#pl-q-btn');if(!btn||!s)return;const hls=s.hls;
@@ -5117,11 +5085,6 @@
           +'<div class="tech-grid"><div class="tech-cell"><b>'+hist.length+'</b><span>channels watched</span></div><div class="tech-cell"><b>'+fmtDur(totalSecs)+'</b><span>total watch time</span></div><div class="tech-cell"><b>'+MyList.ids().length+'</b><span>channels in My List</span></div><div class="tech-cell"><b>'+esc(RT.regionName)+'</b><span>your region</span></div></div>'
           +'<div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-top:1.4rem"><button class="btn btn-ghost" id="pf-history">'+ic('clock')+' Watch History</button><button class="btn btn-ghost" id="pf-list">'+ic('list')+' My List</button><button class="btn btn-ghost" id="pf-settings">'+ic('sliders')+' Settings</button>'
           +(u?'<button class="btn btn-ghost" id="pf-out">'+ic('logout')+' Sign Out</button>':'<button class="btn btn-acc" id="pf-in">Sign In</button>')+'</div>';
-          {const pchips=document.createElement('div');pchips.style.cssText='display:flex;gap:.5rem;flex-wrap:wrap;margin:0 0 1.2rem;align-items:center';
-          pchips.innerHTML='<span style="color:var(--mut);font-weight:600;margin-right:.2rem">Watching as</span>'+Profiles.list().map(p=>'<button class="prof-chip'+(p.id===Profiles.activeId()?' on':'')+'" data-pchip="'+esc(p.id)+'">'+Profiles.avatarHTML(p,24)+esc(p.name)+'</button>').join('')+'<button class="prof-chip" data-pmanage="1">'+ic('sliders','sm')+'Manage</button>';
-          body.insertBefore(pchips,body.children[2]||null);
-          $$('[data-pchip]',pchips).forEach(b=>b.onclick=()=>{if(Profiles.switchTo(b.getAttribute('data-pchip')))toast('You are now watching as '+Profiles.active().name+'.')});
-          const pm=$('[data-pmanage]',pchips);if(pm)pm.onclick=()=>Pages.open('settings');}
           $('#pf-history').onclick=()=>showHistory();$('#pf-list').onclick=()=>showMyList();$('#pf-settings').onclick=()=>Pages.open('settings');
           const out=$('#pf-out');if(out)out.onclick=()=>{Accounts.signout();refreshAvatar();toast('Signed out.');showHome()};
           const inn=$('#pf-in');if(inn)inn.onclick=()=>Auth.open('signin');
@@ -5131,7 +5094,6 @@
           const countries=API.countries();
           body.innerHTML='<h2>Settings</h2>'
           +'<h3>Account</h3><p>'+(RT.user?('Signed in as <b>'+esc(RT.user.name)+'</b> ('+esc(RT.user.email)+') — stored on this device only.'):'You are browsing as a guest.')+'</p>'
-          +'<h3>Profiles</h3><p style="color:var(--mut)">Up to four profiles on this account \u2014 each with its own My List, favourites, watch history and recommendations, all kept on this device.</p><div id="set-profiles"></div>'
           +'<h3>Appearance</h3>'
           +'<button class="radio-row" id="set-theme-dark"><span class="radio-dot"></span>'+ic('moon')+'Dark<span class="rc">Charcoal &amp; ember</span></button>'
           +'<button class="radio-row" id="set-theme-light"><span class="radio-dot"></span>'+ic('sun')+'Light<span class="rc">Warm paper &amp; ember</span></button>'
@@ -5157,20 +5119,6 @@
           +'<h3>Channels</h3><p>'+(st.totalChannels||0).toLocaleString('en-IN')+' channels · '+API.countries().length+' countries · '+esc(st.languages||'')+' languages — all free to watch, provided by their broadcasters.</p>'
           +'<div class="creator-sig"><span class="sig-mark"><svg viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg></span>Created by Raheem<span>· STREAMIX</span></div>';
           $('#set-region').onchange=e=>setRegion(e.target.value);
-          const renderProfiles=()=>{
-            const box=$('#set-profiles');if(!box)return;const list=Profiles.list();const act=Profiles.activeId();
-            box.innerHTML=list.map(p=>'<div class="switch-row"><div class="sr-txt" style="display:flex;align-items:center;gap:.65rem">'+Profiles.avatarHTML(p,34)+'<span><b>'+esc(p.name)+'</b><span>'+(p.id===act?'Active profile':'Saved on this device')+'</span></span></div><span style="display:flex;gap:.4rem;flex:none">'
-              +(p.id===act?'':'<button class="btn btn-ghost" data-puse="'+esc(p.id)+'">Use</button>')
-              +'<button class="btn btn-ghost" data-pedit="'+esc(p.id)+'">Rename</button>'
-              +(list.length>1?'<button class="btn btn-ghost" data-pdel="'+esc(p.id)+'">Delete</button>':'')
-              +'</span></div>').join('')
-              +(list.length<4?'<button class="set-btn" id="set-padd">'+ic('plus')+'Add Profile</button>':'<p style="color:var(--mut)">Four profiles \u2014 the maximum on one account.</p>');
-            $$('#set-profiles [data-puse]').forEach(b=>b.onclick=()=>{if(Profiles.switchTo(b.getAttribute('data-puse'))){toast('You are now watching as '+Profiles.active().name+'.');Pages.open('settings')}});
-            $$('#set-profiles [data-pedit]').forEach(b=>b.onclick=()=>{const p=Profiles.list().find(x=>x.id===b.getAttribute('data-pedit'));if(p)ProfileUI.edit(p,()=>Pages.open('settings'))});
-            $$('#set-profiles [data-pdel]').forEach(b=>b.onclick=()=>{const p=Profiles.list().find(x=>x.id===b.getAttribute('data-pdel'));if(p)confirmSheet('Delete this profile?',p.name+' and its My List, favourites and watch history on this device will be deleted. This cannot be undone.',async()=>{await Profiles.remove(p.id);toast('Profile deleted.');Pages.open('settings')},true)});
-            const add=$('#set-padd');if(add)add.onclick=()=>ProfileUI.edit(null,()=>Pages.open('settings'));
-          };
-          renderProfiles();
           const syncThemeRows=()=>{const d=$('#set-theme-dark'),l=$('#set-theme-light'),a=$('#set-theme-auto'),arc=$('#set-theme-auto-rc');
             if(d)d.classList.toggle('on',themePref==='dark');if(l)l.classList.toggle('on',themePref==='light');if(a)a.classList.toggle('on',themePref==='auto');
             if(arc)arc.textContent='Follows this device · currently '+(themeCur==='light'?'Light':'Dark')};
@@ -5179,12 +5127,14 @@
           $('#set-theme-light').onclick=()=>{applyTheme('light');syncThemeRows()};
           $('#set-theme-auto').onclick=()=>{applyTheme('auto');syncThemeRows();toast('Appearance now follows your device theme — currently '+(themeCur==='light'?'Light':'Dark')+'.')};
           $('#set-install').onclick=()=>promptInstall();
-          const sw=(id,get,set)=>{const el=$(id);el.onclick=()=>{const v=!get();set(v);el.setAttribute('aria-checked',v);saveSettings();toast(v?'Turned on.':'Turned off.')}};
+          /* one toggle, ONE toast: a switch with its own message passes
+             it via msg() and the generic line never fires alongside */
+          const sw=(id,get,set,msg)=>{const el=$(id);el.onclick=()=>{const v=!get();set(v);el.setAttribute('aria-checked',v);saveSettings();toast(msg?msg(v):(v?'Turned on.':'Turned off.'))}};
           sw('#sw-hero',()=>RT.settings.heroPreview,v=>RT.settings.heroPreview=v);
-          sw('#sw-ds',()=>RT.settings.dataSaver,v=>{RT.settings.dataSaver=v;toast(v?'Data saver on — channels will use less data from the next one you open.':'Data saver off — full quality restored.')});
+          sw('#sw-ds',()=>RT.settings.dataSaver,v=>{RT.settings.dataSaver=v},v=>v?'Data saver on — channels will use less data from the next one you open.':'Data saver off — full quality restored.');
           sw('#sw-perso',()=>RT.settings.personalisation,v=>{RT.settings.personalisation=v;Reco.invalidate()});
           $('#set-clearhist').onclick=()=>confirmSheet('Clear watch history?','Your watch history on this device will be deleted. Recommendations will return to their starting point.',async()=>{await Reco.clearHistory();toast('Watch history cleared.');Pages.open('settings')});
-          $('#set-reset').onclick=()=>confirmSheet('Reset recommendations?','Your recommendation profile and interactions on this device will be cleared. Watch history stays.',async()=>{const ints=await IDB.all('interactions');for(const i of ints)if(i.acct===scopeKey())await IDB.del('interactions',i.key);Reco.invalidate();toast('Recommendations reset.');Pages.open('settings')});
+          $('#set-reset').onclick=()=>confirmSheet('Reset recommendations?','Your recommendation profile and interactions on this device will be cleared. Watch history stays.',async()=>{const ints=await IDB.all('interactions');for(const i of ints)if(i.acct===acctKey())await IDB.del('interactions',i.key);Reco.invalidate();toast('Recommendations reset.');Pages.open('settings')});
           $('#set-export').onclick=()=>Reco.exportData().then(()=>toast('Your data file is downloading.','download'));
           $('#set-managelist').onclick=()=>showMyList();
           $('#set-deleteall').onclick=()=>confirmSheet('Delete all local personalisation data?','Watch history, interactions, My List and your recommendation profile on this device will be deleted. This cannot be undone.',async()=>{await Reco.deleteAllPersonal();toast('All local personalisation data deleted.');Pages.open('settings')},true);
@@ -5272,9 +5222,9 @@
           const ev=spot.ev,st=Sports.statusOf(ev),d=new Date(ev.at);
           const chans=API.channels({subcategory:'Formula 1',pageSize:3}).items;
           const hasRem=Sports.reminders().some(x=>x.key===ev.key);
-          box.innerHTML='<section style="margin-top:1rem;position:relative;border-radius:18px;overflow:hidden;border:1px solid rgba(255,244,230,.45);background:radial-gradient(ellipse at 85% 120%,rgba(255,244,230,.32),transparent 55%),linear-gradient(120deg,#150d07,#07080c);padding:clamp(1.3rem,3.2vw,2.1rem)">'
+          box.innerHTML='<section style="margin-top:1rem;position:relative;border-radius:18px;overflow:hidden;border:1px solid var(--line-strong);background:var(--spot-bg);padding:clamp(1.3rem,3.2vw,2.1rem)">'
             +'<div style="display:flex;gap:.5rem;align-items:center;margin-bottom:.55rem;flex-wrap:wrap"><span class="q-badge">FORMULA 1 · ROUND '+ev.round+'</span>'
-            +(st==='LIVE'?'<span class="live-badge">LIVE NOW</span>':spot.mode==='today'?'<span class="q-badge" style="color:#B8B0A4;border-color:rgba(255,244,230,.5)">TODAY</span>':'<span class="q-badge" style="color:#B8B0A4;border-color:rgba(255,244,230,.5)">COMING UP</span>')
+            +(st==='LIVE'?'<span class="live-badge">LIVE NOW</span>':spot.mode==='today'?'<span class="q-badge" style="color:var(--mut);border-color:var(--line-strong)">TODAY</span>':'<span class="q-badge" style="color:var(--mut);border-color:var(--line-strong)">COMING UP</span>')
             +'<span style="color:var(--dim);font-size:.8rem;font-weight:550">'+(st==='LIVE'?'On track right now':spot.mode==='today'?'Race day':'Next session up')+'</span></div>'
             +'<h3 style="font-family:var(--disp);font-size:clamp(1.5rem,3.4vw,2.2rem);font-weight:600;margin:0 0 .45rem">'+esc(ev.title)+'</h3>'
             +'<p style="color:var(--mut);margin:0 0 1rem;font-weight:600">'+esc(ev.venue)+', '+esc(ev.country)+' · '+d.toLocaleDateString([], {weekday:'long',day:'numeric',month:'long'})+' · '+fmtClock(d)+' <span style="color:var(--dim)">(your time)</span></p>'
@@ -5293,7 +5243,7 @@
           const sub=sportOfTheDay();
           const chans=sub?API.channels({subcategory:sub,pageSize:3}).items:[];
           if(!chans.length){box.innerHTML='';return}
-          box.innerHTML='<section style="margin-top:1rem;position:relative;border-radius:18px;overflow:hidden;border:1px solid rgba(255,244,230,.45);background:radial-gradient(ellipse at 85% 120%,rgba(255,244,230,.32),transparent 55%),linear-gradient(120deg,#150d07,#07080c);padding:clamp(1.3rem,3.2vw,2.1rem)">'
+          box.innerHTML='<section style="margin-top:1rem;position:relative;border-radius:18px;overflow:hidden;border:1px solid var(--line-strong);background:var(--spot-bg);padding:clamp(1.3rem,3.2vw,2.1rem)">'
             +'<div style="display:flex;gap:.5rem;align-items:center;margin-bottom:.55rem;flex-wrap:wrap"><span class="q-badge">'+esc(sub.toUpperCase())+' · SPOTLIGHT</span><span class="live-badge">LIVE</span></div>'
             +'<h3 style="font-family:var(--disp);font-size:clamp(1.5rem,3.4vw,2.2rem);font-weight:600;margin:0 0 .45rem">'+esc(sub)+', live now</h3>'
             +'<p style="color:var(--mut);margin:0 0 1rem;font-weight:600">Every sport takes the spotlight in turn — today it\'s '+esc(sub)+'. Watch it live, free.</p>'
@@ -5384,7 +5334,7 @@
             const hasRem=rems.some(x=>x.key===ev.key);
             return '<div style="background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:1.05rem 1.1rem">'
               +'<div style="display:flex;gap:.5rem;align-items:center;margin-bottom:.5rem"><span class="q-badge">FORMULA 1 · ROUND '+ev.round+'</span>'
-              +(st==='LIVE'?'<span class="live-badge">LIVE</span>':st==='UPCOMING'?'<span class="q-badge" style="color:#B8B0A4;border-color:rgba(255,244,230,.5)">UPCOMING</span>':'<span class="q-badge">COMPLETED</span>')+'</div>'
+              +(st==='LIVE'?'<span class="live-badge">LIVE</span>':st==='UPCOMING'?'<span class="q-badge" style="color:var(--mut);border-color:var(--line-strong)">UPCOMING</span>':'<span class="q-badge">COMPLETED</span>')+'</div>'
               +'<div style="font-family:var(--disp);font-weight:600;font-size:1.08rem;line-height:1.3">'+esc(ev.title)+'</div>'
               +'<div style="color:var(--mut);font-size:.86rem;font-weight:600;line-height:1.65;margin-top:.3rem">'+esc(ev.venue)+', '+esc(ev.country)+'<br>'+d.toLocaleDateString([], {weekday:'short',day:'numeric',month:'short'})+' · '+fmtClock(d)+' <span style="color:var(--dim)">(your time)</span></div>'
               +(st!=='COMPLETED'?'<div style="margin-top:.85rem;border-top:1px solid var(--line);padding-top:.7rem"><div style="font-size:.7rem;font-weight:600;letter-spacing:.09em;color:var(--dim);margin-bottom:.5rem">VIEWING OPTIONS</div>'
